@@ -7,8 +7,12 @@ describe('computeGraphLayout', () => {
   it('assigns non-overlapping coordinates and edges for branched commits', () => {
     let state = createInitialState()
     state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "feat 1"').state
     state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'touch main.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "main 2"').state
 
     const layout = computeGraphLayout(state)
@@ -23,6 +27,8 @@ describe('computeGraphLayout', () => {
 
   it('marks reset commits as unreachable', () => {
     let state = createInitialState()
+    state = executeCommand(state, 'touch file.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "c2"').state
     state = executeCommand(state, 'git reset --hard HEAD~1').state
 

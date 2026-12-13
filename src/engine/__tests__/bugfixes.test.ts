@@ -38,18 +38,26 @@ describe('Bugfix Regression Tests', () => {
   it('prevents commit ID collisions across users and includes all fetched ancestors in commitOrder', () => {
     const pg = useGitPlayground()
     pg.run('git init')
+    pg.run('touch a1.ts')
+    pg.run('git add .')
     pg.run('git commit -m "alice c1"')
     pg.run('git push')
 
     // Add Bob and clone Alice
     pg.addUser()
     pg.run('git clone https://github.com/alice/playground.git')
+    pg.run('touch b2.ts')
+    pg.run('git add .')
     pg.run('git commit -m "bob c2"')
+    pg.run('touch b3.ts')
+    pg.run('git add .')
     pg.run('git commit -m "bob c3"')
     pg.run('git push')
 
     // Switch back to Alice and commit independently — ID must not collide with Bob's c2/c3
     pg.switchUser(pg.users.value[0]!.id)
+    pg.run('touch a4.ts')
+    pg.run('git add .')
     pg.run('git commit -m "alice c4"')
     expect(pg.state.value.branches['main']).toBe('c4')
 

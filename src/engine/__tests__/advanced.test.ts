@@ -6,6 +6,8 @@ describe('Advanced Git Commands', () => {
   it('performs fast-forward merge when target is ahead of HEAD', () => {
     let state = createInitialState()
     state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "feat 1"').state
     state = executeCommand(state, 'git switch main').state
 
@@ -18,8 +20,12 @@ describe('Advanced Git Commands', () => {
   it('performs 3-way merge commit when branches diverge', () => {
     let state = createInitialState()
     state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "feat 1"').state
     state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'touch main.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "main 2"').state
 
     const res = executeCommand(state, 'git merge feat')
@@ -31,8 +37,12 @@ describe('Advanced Git Commands', () => {
   it('rebases feature branch onto main and records copiedFromId', () => {
     let state = createInitialState()
     state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "feat 1"').state
     state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'touch main.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "main 2"').state
     state = executeCommand(state, 'git switch feat').state
 
@@ -46,6 +56,8 @@ describe('Advanced Git Commands', () => {
   it('cherry-picks a commit onto current branch', () => {
     let state = createInitialState()
     state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "feat 1"').state
     state = executeCommand(state, 'git switch main').state
 
@@ -58,7 +70,11 @@ describe('Advanced Git Commands', () => {
 
   it('supports git reset --soft, --mixed, --hard and git reflog', () => {
     let state = createInitialState()
+    state = executeCommand(state, 'touch f2.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "c2"').state
+    state = executeCommand(state, 'touch f3.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "c3"').state
 
     const res = executeCommand(state, 'git reset --hard HEAD~1')
@@ -72,6 +88,8 @@ describe('Advanced Git Commands', () => {
 
   it('supports git revert', () => {
     let state = createInitialState()
+    state = executeCommand(state, 'touch bad.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "bad commit"').state
     const res = executeCommand(state, 'git revert c2')
     expect(res.ok).toBe(true)

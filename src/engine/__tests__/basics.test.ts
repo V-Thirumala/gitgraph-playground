@@ -23,6 +23,8 @@ describe('Basic & Working Tree Commands', () => {
 
   it('supports git branch, git switch -c, and detached HEAD via git checkout', () => {
     let state = createInitialState()
+    state = executeCommand(state, 'touch b.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "second"').state
 
     let res = executeCommand(state, 'git switch -c feature')
@@ -37,6 +39,8 @@ describe('Basic & Working Tree Commands', () => {
 
   it('supports git commit --amend', () => {
     let state = createInitialState()
+    state = executeCommand(state, 'touch wip.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "wip"').state
     const res = executeCommand(state, 'git commit --amend -m "final msg"')
     expect(res.ok).toBe(true)

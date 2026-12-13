@@ -6,6 +6,8 @@ import { simulateTeammatePush } from '../commands/remote'
 describe('Remote & Multi-User Simulation', () => {
   it('pushes local main to origin/main when fast-forward', () => {
     let state = createInitialState()
+    state = executeCommand(state, 'touch work.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "local work"').state
 
     const res = executeCommand(state, 'git push')
@@ -26,6 +28,8 @@ describe('Remote & Multi-User Simulation', () => {
     expect(state.branches['main']).toBe('c1')
 
     // Local user commits c3 on main and tries to push -> rejected!
+    state = executeCommand(state, 'touch my.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "my work"').state
     const pushFail = executeCommand(state, 'git push')
     expect(pushFail.ok).toBe(false)
@@ -43,13 +47,17 @@ describe('Remote & Multi-User Simulation', () => {
 
   it('supports git push origin <branch> and git push origin', () => {
     let state = createInitialState()
+    state = executeCommand(state, 'touch c2.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "c2"').state
 
     const pushWithRemoteAndBranch = executeCommand(state, 'git push origin main')
     expect(pushWithRemoteAndBranch.ok).toBe(true)
     expect(pushWithRemoteAndBranch.state.remoteBranches['main']).toBe('c2')
 
-    state = executeCommand(pushWithRemoteAndBranch.state, 'git commit -m "c3"').state
+    state = executeCommand(pushWithRemoteAndBranch.state, 'touch c3.ts').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "c3"').state
     const pushWithRemoteOnly = executeCommand(state, 'git push origin')
     expect(pushWithRemoteOnly.ok).toBe(true)
     expect(pushWithRemoteOnly.state.remoteBranches['main']).toBe('c3')

@@ -5,6 +5,44 @@ export function handleCommit(state: RepoState, parsed: ParsedCommand): CommandRe
   const next = cloneState(state)
   const headCommitId = getHeadCommitId(next)
   const isAmend = Boolean(parsed.flags.amend)
+  const allowEmpty = Boolean(parsed.flags['allow-empty'])
+
+  if (isAmend && !headCommitId) {
+    return {
+      ok: false,
+      state,
+      explanation: 'Nothing to amend — no commits exist yet.',
+      error: 'fatal: You have nothing to amend.',
+    }
+  }
+
+  if (parsed.flags.a) {
+    for (const [file, status] of Object.entries(next.workingTree)) {
+      if (status === 'modified') {
+        next.stagingArea[file] = 'modified'
+        next.workingTree[file] = 'clean'
+      }
+    }
+  }
+
+  if (Object.keys(next.stagingArea).length === 0 && !isAmend && !allowEmpty) {
+    const hasDirty = Object.values(next.workingTree).some((s) => s !== 'clean')
+    if (hasDirty) {
+      return {
+        ok: false,
+        state,
+        explanation: 'Nothing staged for commit. Run "git add ." first (or "git commit -a" for modified tracked files).',
+        error: 'no changes added to commit (use "git add" and/or "git commit -a")',
+      }
+    }
+    return {
+      ok: false,
+      state,
+      explanation: 'Nothing to commit — working tree is clean. Create or edit a file and stage it with "git add .", or pass "--allow-empty".',
+      error: 'nothing to commit, working tree clean',
+    }
+  }
+
   const message = typeof parsed.flags.m === 'string'
     ? parsed.flags.m
     : isAmend
@@ -21,7 +59,7 @@ export function handleCommit(state: RepoState, parsed: ParsedCommand): CommandRe
 
   const newTree = { ...(parentCommit?.tree ?? {}) }
   for (const file of Object.keys(next.stagingArea)) {
-    newTree[file] = 'clean'
+    newTree[file] = newId
   }
 
   next.commits[newId] = {

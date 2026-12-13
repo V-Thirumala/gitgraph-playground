@@ -17,6 +17,31 @@ function isAncestor(state: RepoState, ancestorId: string, descendantId: string):
   return false
 }
 
+function findCommonAncestor(state: RepoState, idA: string, idB: string): string | null {
+  if (!idA || !idB) return null
+  const ancestorsA = new Set<string>()
+  const queueA = [idA]
+  while (queueA.length > 0) {
+    const id = queueA.shift()!
+    if (ancestorsA.has(id)) continue
+    ancestorsA.add(id)
+    const commit = state.commits[id]
+    if (commit) queueA.push(...commit.parentIds)
+  }
+
+  const visitedB = new Set<string>()
+  const queueB = [idB]
+  while (queueB.length > 0) {
+    const id = queueB.shift()!
+    if (ancestorsA.has(id)) return id
+    if (visitedB.has(id)) continue
+    visitedB.add(id)
+    const commit = state.commits[id]
+    if (commit) queueB.push(...commit.parentIds)
+  }
+  return null
+}
+
 export function applyMergeOrConflict(
   next: RepoState,
   headId: string,
@@ -26,9 +51,18 @@ export function applyMergeOrConflict(
 ): CommandResult {
   const headTree = next.commits[headId]?.tree ?? {}
   const targetTree = next.commits[targetId]?.tree ?? {}
-  const conflictingFiles = Object.keys(targetTree).filter(
-    (f) => f in headTree && f !== 'README.md',
-  )
+  const baseId = findCommonAncestor(next, headId, targetId)
+  const baseTree = baseId ? (next.commits[baseId]?.tree ?? {}) : {}
+
+  const conflictingFiles = Object.keys(targetTree).filter((f) => {
+    if (!(f in headTree)) return false
+    if (!(f in baseTree)) return true
+    return (
+      headTree[f] !== baseTree[f] &&
+      targetTree[f] !== baseTree[f] &&
+      headTree[f] !== targetTree[f]
+    )
+  })
 
   if (conflictingFiles.length > 0) {
     next.pendingConflict = {
@@ -130,12 +164,25 @@ export function resolveMergeConflict(
   const mergeId = `c${next.nextCommitNum}`
   next.nextCommitNum += 1
 
+  const headTree = next.commits[headId]?.tree ?? {}
+  const targetTree = next.commits[conflict.targetId]?.tree ?? {}
+  const mergedTree: Record<string, string> =
+    strategy === 'ours'
+      ? { ...targetTree, ...headTree }
+      : strategy === 'theirs'
+        ? { ...headTree, ...targetTree }
+        : {
+            ...headTree,
+            ...targetTree,
+            ...Object.fromEntries(conflict.files.map((f) => [f, mergeId])),
+          }
+
   next.commits[mergeId] = {
     id: mergeId,
     message: `Merge ${conflict.targetRef} into ${next.head.type === 'branch' ? next.head.ref : 'HEAD'} (${strategy})`,
     parentIds: [headId, conflict.targetId],
     timestamp: Date.now(),
-    tree: { ...(next.commits[headId]?.tree ?? {}), ...(next.commits[conflict.targetId]?.tree ?? {}) },
+    tree: mergedTree,
   }
   next.commitOrder.push(mergeId)
   delete next.pendingConflict

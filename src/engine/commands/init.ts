@@ -17,7 +17,7 @@ export function handleInit(state: RepoState): CommandResult {
   return {
     ok: true,
     state: next,
-    explanation: 'Initialized an empty Git repository on branch "main". Now create a file or run "git commit" to make your first commit!',
+    explanation: 'Initialized an empty Git repository on branch "main". Create a file (touch README.md), stage it (git add .), and commit it to create c1!',
     output: 'Initialized empty Git repository in /playground/.git/',
   }
 }

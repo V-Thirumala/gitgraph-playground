@@ -8,6 +8,8 @@ describe('Multi-User git pull & fetch workflow', () => {
     pg.run('git init')
     pg.addUser() // Bob
     pg.run('git clone https://github.com/alice/playground.git')
+    pg.run('touch b1.ts')
+    pg.run('git add .')
     pg.run('git commit -m "bob c1"')
     pg.run('git push')
 
@@ -23,16 +25,22 @@ describe('Multi-User git pull & fetch workflow', () => {
   it('resolves origin/main in resolveRef so git fetch + git merge origin/main works', () => {
     const pg = useGitPlayground()
     pg.run('git init')
+    pg.run('touch a1.ts')
+    pg.run('git add .')
     pg.run('git commit -m "alice c1"')
     pg.run('git push')
 
     pg.addUser() // Bob
     pg.run('git clone https://github.com/alice/playground.git')
+    pg.run('touch b2.ts')
+    pg.run('git add .')
     pg.run('git commit -m "bob c2"')
     pg.run('git push')
 
     // Alice commits c3 locally, then runs git fetch + git merge origin/main
     pg.switchUser(pg.users.value[0]!.id)
+    pg.run('touch a3.ts')
+    pg.run('git add .')
     pg.run('git commit -m "alice c3"')
     pg.run('git fetch')
 
@@ -46,6 +54,8 @@ describe('Multi-User git pull & fetch workflow', () => {
   it('explains clearly when pulling a branch not on origin', () => {
     const pg = useGitPlayground()
     pg.run('git init')
+    pg.run('touch c1.ts')
+    pg.run('git add .')
     pg.run('git commit -m "c1"')
     pg.run('git switch -c local-only')
     pg.run('git pull')
@@ -57,15 +67,21 @@ describe('Multi-User git pull & fetch workflow', () => {
   it('supports git pull --rebase to replay local commits onto origin/main', () => {
     const pg = useGitPlayground()
     pg.run('git init')
+    pg.run('touch a1.ts')
+    pg.run('git add .')
     pg.run('git commit -m "alice c1"')
     pg.run('git push')
 
     pg.addUser() // Bob
     pg.run('git clone https://github.com/alice/playground.git')
+    pg.run('touch b2.ts')
+    pg.run('git add .')
     pg.run('git commit -m "bob c2"')
     pg.run('git push')
 
     pg.switchUser(pg.users.value[0]!.id)
+    pg.run('touch a3.ts')
+    pg.run('git add .')
     pg.run('git commit -m "alice c3"')
     pg.run('git pull --rebase')
 

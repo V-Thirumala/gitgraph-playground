@@ -9,7 +9,7 @@ export const LEVELS: LevelDefinition[] = [
     difficulty: 'Beginner',
     description: 'Start from a blank canvas and experiment freely with any Git command.',
     goalDescription: 'No fixed goal — run git init, create files, commit, branch, merge, or rebase.',
-    hints: ['git init', 'git commit -m "first"'],
+    hints: ['git init', 'touch README.md', 'git add .', 'git commit -m "first"'],
     initialState: () => createEmptyState(),
     checkGoal: () => false,
   },
@@ -19,7 +19,7 @@ export const LEVELS: LevelDefinition[] = [
     difficulty: 'Beginner',
     description: 'Every Git project starts with git init and your first commit.',
     goalDescription: 'Initialize the repository with "git init" and create your first commit (c1).',
-    hints: ['git init', 'git commit -m "initial commit"'],
+    hints: ['git init', 'touch README.md', 'git add .', 'git commit -m "initial commit"'],
     initialState: () => createEmptyState(),
     checkGoal: (state) => state.initialized && Boolean(state.commits['c1']),
   },
@@ -29,7 +29,7 @@ export const LEVELS: LevelDefinition[] = [
     difficulty: 'Beginner',
     description: 'Branches let you work on features without touching main.',
     goalDescription: 'Create a branch named "feat", switch to it, and make 1 new commit.',
-    hints: ['git switch -c feat', 'git commit -m "add feature"'],
+    hints: ['git switch -c feat', 'touch feat.ts', 'git add .', 'git commit -m "add feature"'],
     initialState: () => createInitialState(),
     checkGoal: (state) => {
       const featTip = state.branches['feat']
@@ -47,8 +47,12 @@ export const LEVELS: LevelDefinition[] = [
     initialState: () => {
       let s = createInitialState()
       s = executeCommand(s, 'git switch -c feat').state
+      s = executeCommand(s, 'touch feat.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "feat work"').state
       s = executeCommand(s, 'git switch main').state
+      s = executeCommand(s, 'touch main.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "main work"').state
       return s
     },
@@ -68,8 +72,12 @@ export const LEVELS: LevelDefinition[] = [
     initialState: () => {
       let s = createInitialState()
       s = executeCommand(s, 'git switch -c feat').state
+      s = executeCommand(s, 'touch feat.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "feat 1"').state
       s = executeCommand(s, 'git switch main').state
+      s = executeCommand(s, 'touch main.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "main 2"').state
       s = executeCommand(s, 'git switch feat').state
       return s
@@ -90,6 +98,8 @@ export const LEVELS: LevelDefinition[] = [
     hints: ['git reflog', 'git reset --hard c2'],
     initialState: () => {
       let s = createInitialState()
+      s = executeCommand(s, 'touch important.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "important work"').state
       s = executeCommand(s, 'git reset --hard HEAD~1').state
       return s
@@ -106,7 +116,11 @@ export const LEVELS: LevelDefinition[] = [
     initialState: () => {
       let s = createInitialState()
       s = executeCommand(s, 'git switch -c hotfix').state
+      s = executeCommand(s, 'touch exp.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "wip experiment"').state
+      s = executeCommand(s, 'touch fix.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "critical bugfix"').state
       s = executeCommand(s, 'git switch main').state
       return s
@@ -126,6 +140,8 @@ export const LEVELS: LevelDefinition[] = [
     hints: ['git revert c2'],
     initialState: () => {
       let s = createInitialState()
+      s = executeCommand(s, 'touch buggy.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "buggy change"').state
       return s
     },
@@ -142,7 +158,7 @@ export const LEVELS: LevelDefinition[] = [
     difficulty: 'Intermediate',
     description: 'Temporarily shelve uncommitted changes, make an urgent commit, then restore your work.',
     goalDescription: 'Stash wip.ts, commit an urgent fix on "main", then pop your stash back.',
-    hints: ['git stash', 'git commit -m "urgent fix"', 'git stash pop'],
+    hints: ['git stash', 'touch hotfix.ts', 'git add .', 'git commit -m "urgent fix"', 'git stash pop'],
     initialState: () => {
       let s = createInitialState()
       s = executeCommand(s, 'touch wip.ts').state
@@ -193,9 +209,15 @@ export const LEVELS: LevelDefinition[] = [
     initialState: () => {
       let s = createInitialState()
       s = executeCommand(s, 'git switch -c feat').state
+      s = executeCommand(s, 'touch wip1.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "wip 1"').state
+      s = executeCommand(s, 'touch wip2.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "wip 2"').state
       s = executeCommand(s, 'git switch main').state
+      s = executeCommand(s, 'touch main.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "main update"').state
       s = executeCommand(s, 'git switch feat').state
       return s
@@ -217,14 +239,18 @@ export const LEVELS: LevelDefinition[] = [
     initialState: () => {
       let s = createInitialState()
       // Simulate origin/main advancing to c2
+      s = executeCommand(s, 'touch remote.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "remote teammate commit"').state
       const remoteTip = s.branches['main']!
       // Reset local main back to c1 and make a local commit c3
       s = executeCommand(s, 'git reset --hard c1').state
+      s = executeCommand(s, 'touch local.ts').state
+      s = executeCommand(s, 'git add .').state
       s = executeCommand(s, 'git commit -m "local commit"').state
       return {
         ...s,
-        remoteBranches: { ...s.remoteBranches, 'origin/main': remoteTip },
+        remoteBranches: { ...s.remoteBranches, main: remoteTip },
         trackingBranches: { ...s.trackingBranches, 'origin/main': remoteTip },
       }
     },

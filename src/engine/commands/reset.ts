@@ -19,6 +19,16 @@ export function handleReset(state: RepoState, parsed: ParsedCommand): CommandRes
   }
 
   if (mode === 'mixed') {
+    const beforeTree = next.commits[headBefore]?.tree ?? {}
+    const targetTree = next.commits[targetId]?.tree ?? {}
+    for (const file of Object.keys(beforeTree)) {
+      if (!(file in targetTree)) {
+        next.workingTree[file] = 'untracked'
+      }
+    }
+    for (const [file, stagedStatus] of Object.entries(next.stagingArea)) {
+      next.workingTree[file] = stagedStatus === 'added' ? 'untracked' : 'modified'
+    }
     next.stagingArea = {}
   } else if (mode === 'hard') {
     next.stagingArea = {}

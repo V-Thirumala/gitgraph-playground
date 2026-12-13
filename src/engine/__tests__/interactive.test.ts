@@ -32,8 +32,14 @@ describe('Merge Conflict & Interactive Rebase', () => {
   it('applies interactive rebase with squash and drop', () => {
     let state = createInitialState()
     state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch f1.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "feat 1"').state
+    state = executeCommand(state, 'touch f2.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "feat 2"').state
+    state = executeCommand(state, 'touch f3.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "wip drop"').state
 
     const res = applyInteractiveRebase(state, 'main', [

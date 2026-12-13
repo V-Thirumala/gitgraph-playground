@@ -66,12 +66,31 @@ export function handleRevert(state: RepoState, parsed: ParsedCommand): CommandRe
   const newId = `c${next.nextCommitNum}`
   next.nextCommitNum += 1
 
+  const origParentTree = orig.parentIds[0] ? (next.commits[orig.parentIds[0]]?.tree ?? {}) : {}
+  const newTree = { ...(next.commits[headId]?.tree ?? {}) }
+  for (const file of Object.keys(orig.tree)) {
+    if (!(file in origParentTree)) {
+      delete newTree[file]
+      if (next.workingTree[file] === 'clean') {
+        delete next.workingTree[file]
+      }
+    }
+  }
+  for (const [file, val] of Object.entries(origParentTree)) {
+    if (!(file in orig.tree)) {
+      newTree[file] = val
+      if (!next.workingTree[file]) {
+        next.workingTree[file] = 'clean'
+      }
+    }
+  }
+
   next.commits[newId] = {
     id: newId,
     message: `Revert "${orig.message}"`,
     parentIds: headId ? [headId] : [],
     timestamp: Date.now(),
-    tree: { ...(next.commits[headId]?.tree ?? {}) },
+    tree: newTree,
   }
   next.commitOrder.push(newId)
 

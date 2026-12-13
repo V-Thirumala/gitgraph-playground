@@ -31,12 +31,36 @@ export function handleBranch(state: RepoState, parsed: ParsedCommand): CommandRe
     return { ok: false, state, explanation: `Branch "${name}" already exists.`, error: `A branch named '${name}' already exists.` }
   }
 
+  const headId = getHeadCommitId(state)
+  if (!headId) {
+    return {
+      ok: false,
+      state,
+      explanation: 'Cannot create a branch before the first commit.',
+      error: `fatal: not a valid object name: '${state.head.type === 'branch' ? state.head.ref : 'HEAD'}'`,
+    }
+  }
+
   const next = cloneState(state)
-  next.branches[name] = getHeadCommitId(next)
+  next.branches[name] = headId
   return {
     ok: true,
     state: next,
     explanation: `Created branch "${name}" pointing at ${next.branches[name]}.`,
+  }
+}
+
+function syncWorkingTreeToCommit(next: RepoState, commitId: string) {
+  const targetTree = next.commits[commitId]?.tree ?? {}
+  for (const [file, status] of Object.entries(next.workingTree)) {
+    if (status === 'clean' && !(file in targetTree)) {
+      delete next.workingTree[file]
+    }
+  }
+  for (const file of Object.keys(targetTree)) {
+    if (!next.workingTree[file]) {
+      next.workingTree[file] = 'clean'
+    }
   }
 }
 
@@ -72,6 +96,7 @@ export function handleSwitch(state: RepoState, parsed: ParsedCommand): CommandRe
   if (next.branches[target]) {
     next.head = { type: 'branch', ref: target }
     const headAfter = next.branches[target]!
+    syncWorkingTreeToCommit(next, headAfter)
     next.reflog.push({
       id: `r${next.reflog.length + 1}`,
       headBefore,
@@ -89,6 +114,7 @@ export function handleSwitch(state: RepoState, parsed: ParsedCommand): CommandRe
   const resolved = resolveRef(next, target)
   if (resolved) {
     next.head = { type: 'detached', commitId: resolved }
+    syncWorkingTreeToCommit(next, resolved)
     next.reflog.push({
       id: `r${next.reflog.length + 1}`,
       headBefore,

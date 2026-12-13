@@ -24,6 +24,8 @@ describe('Empty Canvas & git init', () => {
     expect(res.state.initialized).toBe(true)
     expect(res.state.head).toEqual({ type: 'branch', ref: 'main' })
 
+    res = executeCommand(res.state, 'touch README.md')
+    res = executeCommand(res.state, 'git add .')
     res = executeCommand(res.state, 'git commit -m "first"')
     expect(res.ok).toBe(true)
     expect(res.state.commits['c1']).toBeDefined()

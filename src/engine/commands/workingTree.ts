@@ -1,5 +1,17 @@
-import { cloneState } from '../store'
+import { cloneState, getHeadCommitId } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
+
+function isTracked(state: RepoState, filename: string): boolean {
+  const headId = getHeadCommitId(state)
+  const headTree = headId ? (state.commits[headId]?.tree ?? {}) : {}
+  const status = state.workingTree[filename]
+  return (
+    filename in headTree ||
+    filename in state.stagingArea ||
+    status === 'clean' ||
+    status === 'modified'
+  )
+}
 
 export function handleTouch(state: RepoState, parsed: ParsedCommand): CommandResult {
   const filename = parsed.args[0]
@@ -7,7 +19,7 @@ export function handleTouch(state: RepoState, parsed: ParsedCommand): CommandRes
     return { ok: false, state, explanation: 'Missing filename.', error: 'usage: touch <filename>' }
   }
   const next = cloneState(state)
-  next.workingTree[filename] = next.workingTree[filename] === 'clean' ? 'modified' : 'untracked'
+  next.workingTree[filename] = isTracked(next, filename) ? 'modified' : 'untracked'
   return {
     ok: true,
     state: next,
@@ -21,7 +33,7 @@ export function handleEdit(state: RepoState, parsed: ParsedCommand): CommandResu
     return { ok: false, state, explanation: 'Missing filename.', error: 'usage: edit <filename>' }
   }
   const next = cloneState(state)
-  next.workingTree[filename] = next.workingTree[filename] ? 'modified' : 'untracked'
+  next.workingTree[filename] = isTracked(next, filename) ? 'modified' : 'untracked'
   return {
     ok: true,
     state: next,
@@ -55,6 +67,13 @@ export function handleAdd(state: RepoState, parsed: ParsedCommand): CommandResul
 
   if (!next.workingTree[target]) {
     return { ok: false, state, explanation: `File "${target}" not found.`, error: `pathspec '${target}' did not match any files` }
+  }
+  if (next.workingTree[target] === 'clean') {
+    return {
+      ok: true,
+      state,
+      explanation: `"${target}" has no changes to stage.`,
+    }
   }
   next.stagingArea[target] = next.workingTree[target] === 'untracked' ? 'added' : 'modified'
   next.workingTree[target] = 'clean'

@@ -18,6 +18,8 @@ const historyPos = ref(-1)
 const logContainer = ref<HTMLElement | null>(null)
 
 const QUICK_COMMANDS = [
+  'touch app.ts',
+  'git add .',
   'git commit -m "work"',
   'git switch -c feat',
   'git switch main',

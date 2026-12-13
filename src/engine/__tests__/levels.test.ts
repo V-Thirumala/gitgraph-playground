@@ -11,6 +11,8 @@ describe('Guided Levels', () => {
     expect(level.checkGoal(state)).toBe(false)
 
     state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "feat 1"').state
     expect(level.checkGoal(state)).toBe(true)
   })
@@ -51,6 +53,8 @@ describe('Guided Levels', () => {
     expect(level.checkGoal(state)).toBe(false)
 
     state = executeCommand(state, 'git stash').state
+    state = executeCommand(state, 'touch fix.ts').state
+    state = executeCommand(state, 'git add .').state
     state = executeCommand(state, 'git commit -m "urgent fix"').state
     state = executeCommand(state, 'git stash pop').state
     expect(level.checkGoal(state)).toBe(true)
