@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { onUnmounted, watch } from 'vue'
 import { Info, AlertTriangle, X } from 'lucide-vue-next'
 
-defineProps<{
+const props = defineProps<{
   explanation: string
   ok: boolean
   isDetached: boolean
@@ -10,6 +11,28 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'dismiss'): void
 }>()
+
+let timer: ReturnType<typeof setTimeout> | null = null
+
+watch(
+  () => [props.ok, props.explanation],
+  () => {
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+    if (!props.ok) {
+      timer = setTimeout(() => {
+        emit('dismiss')
+      }, 5000)
+    }
+  },
+  { immediate: true },
+)
+
+onUnmounted(() => {
+  if (timer) clearTimeout(timer)
+})
 </script>
 
 <template>
