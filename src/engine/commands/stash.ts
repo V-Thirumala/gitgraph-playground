@@ -1,6 +1,17 @@
 import { isFileIgnored } from '../ignore'
 import { cloneState, getHeadCommitId } from '../store'
-import type { CommandResult, ParsedCommand, RepoState } from '../types'
+import type { CommandResult, ParsedCommand, RepoState, StashEntry } from '../types'
+
+function restoreStashEntry(next: RepoState, entry: StashEntry) {
+  next.workingTree = { ...next.workingTree, ...entry.workingTree }
+  next.stagingArea = { ...next.stagingArea, ...entry.stagingArea }
+  if (entry.workingContents) {
+    next.workingContents = { ...(next.workingContents ?? {}), ...entry.workingContents }
+  }
+  if (entry.stagedContents) {
+    next.stagedContents = { ...(next.stagedContents ?? {}), ...entry.stagedContents }
+  }
+}
 
 export function handleStash(state: RepoState, parsed: ParsedCommand): CommandResult {
   const sub = parsed.args[0]
@@ -18,24 +29,37 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
     }
   }
 
-  if (sub === 'pop') {
+  if (sub === 'pop' || sub === 'apply') {
+    if (state.stash.length === 0) {
+      return { ok: false, state, explanation: 'No stash entries found.', error: 'error: No stash entries found.' }
+    }
+    const next = cloneState(state)
+    const entry = sub === 'pop' ? next.stash.shift()! : next.stash[0]!
+    restoreStashEntry(next, entry)
+    return {
+      ok: true,
+      state: next,
+      explanation:
+        sub === 'pop'
+          ? `Popped "${entry.message}" from stash back into your Working Directory.`
+          : `Applied "${entry.message}" from stash while keeping it in the stash list.`,
+      output:
+        sub === 'pop'
+          ? `Dropped stash@{0} (${entry.id})`
+          : `Applied stash@{0} (${entry.id})`,
+    }
+  }
+
+  if (sub === 'drop') {
     if (state.stash.length === 0) {
       return { ok: false, state, explanation: 'No stash entries found.', error: 'error: No stash entries found.' }
     }
     const next = cloneState(state)
     const entry = next.stash.shift()!
-    next.workingTree = { ...next.workingTree, ...entry.workingTree }
-    next.stagingArea = { ...next.stagingArea, ...entry.stagingArea }
-    if (entry.workingContents) {
-      next.workingContents = { ...(next.workingContents ?? {}), ...entry.workingContents }
-    }
-    if (entry.stagedContents) {
-      next.stagedContents = { ...(next.stagedContents ?? {}), ...entry.stagedContents }
-    }
     return {
       ok: true,
       state: next,
-      explanation: `Popped "${entry.message}" from stash back into your Working Directory.`,
+      explanation: `Dropped stash@{0} ("${entry.message}").`,
       output: `Dropped stash@{0} (${entry.id})`,
     }
   }

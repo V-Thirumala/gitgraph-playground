@@ -27,9 +27,9 @@ describe('Comprehensive Git Commands Coverage', () => {
       expect(unknown.ok).toBe(false)
       expect(unknown.error).toContain('command not found: foobar')
 
-      const unsupported = executeCommand(state, 'git bisect')
+      const unsupported = executeCommand(state, 'git submodule')
       expect(unsupported.ok).toBe(false)
-      expect(unsupported.error).toContain("'bisect' is not supported")
+      expect(unsupported.error).toContain("'submodule' is not supported")
     })
   })
 

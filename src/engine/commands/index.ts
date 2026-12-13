@@ -1,5 +1,6 @@
 import { parseCommand } from '../parser'
 import type { CommandResult, RepoState } from '../types'
+import { handleBisect } from './bisect'
 import { handleBranch, handleSwitch } from './branch'
 import { handleCherryPick, handleRevert } from './cherryPick'
 import { handleCommit } from './commit'
@@ -83,6 +84,8 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
       return handlePull(state, parsed)
     case 'stash':
       return handleStash(state, parsed)
+    case 'bisect':
+      return handleBisect(state, parsed)
     case 'log':
       return handleLog(state, parsed)
     case 'show':

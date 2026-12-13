@@ -63,6 +63,13 @@ export interface RepoState {
     previews?: Record<string, string>
     originalHead: string
   }
+  bisect?: {
+    originalHead: HeadState
+    badId?: string
+    goodId?: string
+    candidates: string[]
+    currentId?: string
+  }
 }
 
 export interface CommandResult {

@@ -42,7 +42,7 @@ function submit() {
 
 const GIT_SUBCOMMANDS = [
   'init', 'add', 'rm', 'mv', 'status', 'commit', 'branch', 'tag', 'switch', 'checkout',
-  'merge', 'rebase', 'cherry-pick', 'revert', 'reset', 'reflog',
+  'merge', 'rebase', 'cherry-pick', 'revert', 'reset', 'reflog', 'bisect',
   'push', 'fetch', 'pull', 'clone', 'stash', 'log', 'show', 'diff',
 ]
 

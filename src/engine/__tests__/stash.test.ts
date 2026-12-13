@@ -42,4 +42,24 @@ describe('git stash', () => {
     expect(popRes.ok).toBe(true)
     expect(popRes.state.workingTree['README.md']).toBe('modified')
   })
+
+  it('supports git stash apply without removing stash entry and git stash drop to remove it', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch wip.ts "draft"').state
+    state = executeCommand(state, 'git stash').state
+    expect(state.stash).toHaveLength(1)
+
+    const applied = executeCommand(state, 'git stash apply')
+    expect(applied.ok).toBe(true)
+    expect(applied.state.stash).toHaveLength(1)
+    expect(applied.state.workingTree['wip.ts']).toBe('untracked')
+    expect(applied.state.workingContents?.['wip.ts']).toBe('draft')
+
+    const dropped = executeCommand(applied.state, 'git stash drop')
+    expect(dropped.ok).toBe(true)
+    expect(dropped.state.stash).toHaveLength(0)
+
+    expect(executeCommand(dropped.state, 'git stash apply').ok).toBe(false)
+    expect(executeCommand(dropped.state, 'git stash drop').ok).toBe(false)
+  })
 })
