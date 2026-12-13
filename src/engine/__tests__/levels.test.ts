@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { executeCommand } from '../commands'
+import { resolveMergeConflict } from '../commands/merge'
+import { applyInteractiveRebase, getRebasePlan } from '../commands/rebase'
 import { LEVELS } from '../../data/levels'
 
 describe('Guided Levels', () => {
@@ -51,6 +53,43 @@ describe('Guided Levels', () => {
     state = executeCommand(state, 'git stash').state
     state = executeCommand(state, 'git commit -m "urgent fix"').state
     state = executeCommand(state, 'git stash pop').state
+    expect(level.checkGoal(state)).toBe(true)
+  })
+
+  it('completes "merge-conflict" level by resolving conflict and merging', () => {
+    const level = LEVELS.find((l) => l.id === 'merge-conflict')!
+    expect(level).toBeDefined()
+    let state = level.initialState()
+    expect(level.checkGoal(state)).toBe(false)
+
+    state = executeCommand(state, 'git merge feat').state
+    state = resolveMergeConflict(state, 'theirs').state
+    expect(level.checkGoal(state)).toBe(true)
+  })
+
+  it('completes "interactive-rebase" level by squashing commits onto main', () => {
+    const level = LEVELS.find((l) => l.id === 'interactive-rebase')!
+    expect(level).toBeDefined()
+    let state = level.initialState()
+    expect(level.checkGoal(state)).toBe(false)
+
+    const plan = getRebasePlan(state, 'main')
+    expect(plan.length).toBe(2)
+    const items = plan.map((item, i) => ({
+      ...item,
+      action: i === 1 ? ('squash' as const) : ('pick' as const),
+    }))
+    state = applyInteractiveRebase(state, 'main', items).state
+    expect(level.checkGoal(state)).toBe(true)
+  })
+
+  it('completes "remote-sync" level with git pull --rebase', () => {
+    const level = LEVELS.find((l) => l.id === 'remote-sync')!
+    expect(level).toBeDefined()
+    let state = level.initialState()
+    expect(level.checkGoal(state)).toBe(false)
+
+    state = executeCommand(state, 'git pull --rebase').state
     expect(level.checkGoal(state)).toBe(true)
   })
 })

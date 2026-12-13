@@ -158,4 +158,81 @@ export const LEVELS: LevelDefinition[] = [
       )
     },
   },
+  {
+    id: 'merge-conflict',
+    title: '8. Resolve a Merge Conflict',
+    difficulty: 'Intermediate',
+    description: 'When two branches edit the same file, Git pauses so you can choose which changes to keep.',
+    goalDescription: 'Merge "feat" into "main" and resolve the conflict on app.ts.',
+    hints: ['git merge feat', 'Choose a resolution in the conflict modal'],
+    initialState: () => {
+      let s = createInitialState()
+      s = executeCommand(s, 'git switch -c feat').state
+      s = executeCommand(s, 'edit app.ts "feat-version"').state
+      s = executeCommand(s, 'git add .').state
+      s = executeCommand(s, 'git commit -m "feat: update app.ts"').state
+      s = executeCommand(s, 'git switch main').state
+      s = executeCommand(s, 'edit app.ts "main-version"').state
+      s = executeCommand(s, 'git add .').state
+      s = executeCommand(s, 'git commit -m "main: update app.ts"').state
+      return s
+    },
+    checkGoal: (state) => {
+      const mainTip = state.branches['main']
+      if (!mainTip) return false
+      return (state.commits[mainTip]?.parentIds.length ?? 0) === 2
+    },
+  },
+  {
+    id: 'interactive-rebase',
+    title: '9. Squash Commits (Interactive Rebase)',
+    difficulty: 'Advanced',
+    description: 'Clean up messy work-in-progress commits by squashing them into one commit on top of main.',
+    goalDescription: 'Run "git rebase -i main" and squash the two feat commits into 1 commit on top of main.',
+    hints: ['git rebase -i main', 'Set the second commit to squash'],
+    initialState: () => {
+      let s = createInitialState()
+      s = executeCommand(s, 'git switch -c feat').state
+      s = executeCommand(s, 'git commit -m "wip 1"').state
+      s = executeCommand(s, 'git commit -m "wip 2"').state
+      s = executeCommand(s, 'git switch main').state
+      s = executeCommand(s, 'git commit -m "main update"').state
+      s = executeCommand(s, 'git switch feat').state
+      return s
+    },
+    checkGoal: (state) => {
+      const featTip = state.branches['feat']
+      const mainTip = state.branches['main']
+      if (!featTip || !mainTip) return false
+      return state.commits[featTip]?.parentIds[0] === mainTip
+    },
+  },
+  {
+    id: 'remote-sync',
+    title: '10. Sync Diverged Remote (Pull --Rebase)',
+    difficulty: 'Advanced',
+    description: 'Your local main and origin/main have diverged. Replay your local commit on top of origin/main.',
+    goalDescription: 'Run "git pull --rebase" so your local commit sits cleanly on top of origin/main (c2).',
+    hints: ['git pull --rebase'],
+    initialState: () => {
+      let s = createInitialState()
+      // Simulate origin/main advancing to c2
+      s = executeCommand(s, 'git commit -m "remote teammate commit"').state
+      const remoteTip = s.branches['main']!
+      // Reset local main back to c1 and make a local commit c3
+      s = executeCommand(s, 'git reset --hard c1').state
+      s = executeCommand(s, 'git commit -m "local commit"').state
+      return {
+        ...s,
+        remoteBranches: { ...s.remoteBranches, 'origin/main': remoteTip },
+        trackingBranches: { ...s.trackingBranches, 'origin/main': remoteTip },
+      }
+    },
+    checkGoal: (state) => {
+      const mainTip = state.branches['main']
+      const remoteTip = state.trackingBranches['origin/main']
+      if (!mainTip || !remoteTip) return false
+      return state.commits[mainTip]?.parentIds[0] === remoteTip
+    },
+  },
 ]
