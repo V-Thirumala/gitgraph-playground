@@ -68,10 +68,16 @@ export function useGitPlayground() {
   const state = computed(() => {
     const u = activeUser.value
     const s = u.history[u.historyIndex]!
+    const mergedCommits = { ...sharedRemoteCommits.value, ...s.commits }
+    const trackedIds = new Set(Object.values(s.trackingBranches))
+    const extraOrder = Object.keys(sharedRemoteCommits.value).filter(
+      (id) => !s.commitOrder.includes(id) && (trackedIds.has(id) || id in s.commits),
+    )
     return {
       ...s,
       remoteBranches: { ...sharedRemoteBranches.value },
-      commits: { ...sharedRemoteCommits.value, ...s.commits },
+      commits: mergedCommits,
+      commitOrder: [...s.commitOrder, ...extraOrder],
     }
   })
 
