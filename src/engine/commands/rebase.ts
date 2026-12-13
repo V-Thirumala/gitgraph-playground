@@ -1,5 +1,5 @@
 import { cloneState, getHeadCommitId, resolveRef } from '../store'
-import type { CommandResult, ParsedCommand, RepoState } from '../types'
+import type { CommandResult, CommitNode, ParsedCommand, RepoState } from '../types'
 
 function collectAncestors(state: RepoState, startId: string): Set<string> {
   const visited = new Set<string>()
@@ -94,7 +94,7 @@ export function getRebasePlan(state: RepoState, targetRef: string): InteractiveR
   const items: InteractiveRebaseItem[] = []
   let cur: string | undefined = headId
   while (cur && !targetAncestors.has(cur)) {
-    const c = state.commits[cur]
+    const c: CommitNode | undefined = state.commits[cur]
     if (c) {
       items.unshift({ id: c.id, action: 'pick', message: c.message })
     }
