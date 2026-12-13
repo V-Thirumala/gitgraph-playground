@@ -93,10 +93,6 @@ function closeTour() {
   }
 }
 
-function handleSelectCommit(commitId: string) {
-  run(`git checkout ${commitId}`)
-}
-
 function dismissError() {
   activeUser.value.lastCommandOk = true
   activeUser.value.lastExplanation = 'Ready.'
