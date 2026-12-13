@@ -154,6 +154,107 @@ export function handleGitRm(state: RepoState, parsed: ParsedCommand): CommandRes
   }
 }
 
+function validateMvArgs(
+  state: RepoState,
+  parsed: ParsedCommand,
+  usage: string,
+): { ok: true; src: string; dest: string } | { ok: false; result: CommandResult } {
+  const src = parsed.args[0]
+  const dest = parsed.args[1]
+  if (!src || !dest) {
+    return { ok: false, result: { ok: false, state, explanation: 'Specify source and destination filenames.', error: usage } }
+  }
+  if (!(src in state.workingTree) || state.workingTree[src] === 'deleted') {
+    return {
+      ok: false,
+      result: {
+        ok: false,
+        state,
+        explanation: `Source file "${src}" not found in Working Directory.`,
+        error: `fatal: bad source, source=${src}, destination=${dest}`,
+      },
+    }
+  }
+  if (dest in state.workingTree && state.workingTree[dest] !== 'deleted') {
+    return {
+      ok: false,
+      result: {
+        ok: false,
+        state,
+        explanation: `Destination "${dest}" already exists.`,
+        error: `fatal: destination exists, source=${src}, destination=${dest}`,
+      },
+    }
+  }
+  return { ok: true, src, dest }
+}
+
+export function handleMv(state: RepoState, parsed: ParsedCommand): CommandResult {
+  const check = validateMvArgs(state, parsed, 'usage: mv <source> <destination>')
+  if (!check.ok) return check.result
+  const { src, dest } = check
+
+  const next = cloneState(state)
+  const headId = getHeadCommitId(next)
+  const headTree = headId ? (next.commits[headId]?.tree ?? {}) : {}
+
+  if (next.workingContents?.[src] !== undefined) {
+    next.workingContents[dest] = next.workingContents[src]!
+    delete next.workingContents[src]
+  }
+
+  if (src in headTree) {
+    next.workingTree[src] = 'deleted'
+  } else {
+    delete next.workingTree[src]
+    delete next.stagingArea[src]
+    delete next.stagedContents?.[src]
+  }
+  next.workingTree[dest] = 'untracked'
+
+  return {
+    ok: true,
+    state: next,
+    explanation: `Renamed "${src}" to "${dest}" in the Working Directory.`,
+  }
+}
+
+export function handleGitMv(state: RepoState, parsed: ParsedCommand): CommandResult {
+  const check = validateMvArgs(state, parsed, 'usage: git mv <source> <destination>')
+  if (!check.ok) return check.result
+  const { src, dest } = check
+
+  const next = cloneState(state)
+  const headId = getHeadCommitId(next)
+  const headTree = headId ? (next.commits[headId]?.tree ?? {}) : {}
+
+  next.workingContents = next.workingContents ?? {}
+  next.stagedContents = next.stagedContents ?? {}
+  const content = next.workingContents[src] ?? next.commits[headId]?.contents?.[src]
+  if (content !== undefined) {
+    next.workingContents[dest] = content
+    next.stagedContents[dest] = content
+    delete next.workingContents[src]
+  }
+
+  delete next.workingTree[src]
+  delete next.stagedContents[src]
+  if (src in headTree) {
+    next.stagingArea[src] = 'deleted'
+  } else {
+    delete next.stagingArea[src]
+  }
+
+  next.workingTree[dest] = 'clean'
+  next.stagingArea[dest] = 'added'
+
+  return {
+    ok: true,
+    state: next,
+    explanation: `Renamed "${src}" to "${dest}" and staged the rename.`,
+  }
+}
+
 export function handleIgnore(state: RepoState, parsed: ParsedCommand): CommandResult {
   const pattern = parsed.args[0]?.trim()
   if (!pattern) {

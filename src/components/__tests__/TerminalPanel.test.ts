@@ -170,5 +170,13 @@ describe('TerminalPanel', () => {
     await input.setValue('git ta')
     await input.trigger('keydown', { key: 'Tab' })
     expect((input.element as HTMLInputElement).value).toBe('git tag ')
+
+    await input.setValue('git me')
+    await input.trigger('keydown', { key: 'Tab' })
+    expect((input.element as HTMLInputElement).value).toBe('git merge ')
+
+    await input.setValue('git mv')
+    await input.trigger('keydown', { key: 'Tab' })
+    expect((input.element as HTMLInputElement).value).toBe('git mv ')
   })
 })

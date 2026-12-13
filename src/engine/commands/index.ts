@@ -12,7 +12,7 @@ import { handleFetch, handlePull, handlePush } from './remote'
 import { handleReset } from './reset'
 import { handleStash } from './stash'
 import { handleTag } from './tag'
-import { handleAdd, handleEdit, handleGitRm, handleIgnore, handleRm, handleStatus, handleTouch, handleUnignore } from './workingTree'
+import { handleAdd, handleEdit, handleGitMv, handleGitRm, handleIgnore, handleMv, handleRm, handleStatus, handleTouch, handleUnignore } from './workingTree'
 
 export function executeCommand(state: RepoState, rawInput: string): CommandResult {
   const parsed = parseCommand(rawInput)
@@ -28,6 +28,7 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
   if (parsed.program === 'touch') return handleTouch(state, parsed)
   if (parsed.program === 'edit') return handleEdit(state, parsed)
   if (parsed.program === 'rm') return handleRm(state, parsed)
+  if (parsed.program === 'mv') return handleMv(state, parsed)
   if (parsed.program === 'ignore') return handleIgnore(state, parsed)
   if (parsed.program === 'unignore') return handleUnignore(state, parsed)
 
@@ -49,6 +50,8 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
       return handleAdd(state, parsed)
     case 'rm':
       return handleGitRm(state, parsed)
+    case 'mv':
+      return handleGitMv(state, parsed)
     case 'status':
       return handleStatus(state)
     case 'commit':
