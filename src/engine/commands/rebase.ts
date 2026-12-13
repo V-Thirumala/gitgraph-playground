@@ -78,3 +78,92 @@ export function handleRebase(state: RepoState, parsed: ParsedCommand): CommandRe
     explanation: `Rebased ${toReplay.length} commit(s) onto ${targetRef} (${targetId}). Original commits remain in reflog.`,
   }
 }
+
+export interface InteractiveRebaseItem {
+  id: string
+  action: 'pick' | 'squash' | 'reword' | 'drop'
+  message: string
+}
+
+export function getRebasePlan(state: RepoState, targetRef: string): InteractiveRebaseItem[] {
+  const targetId = resolveRef(state, targetRef)
+  if (!targetId) return []
+  const headId = getHeadCommitId(state)
+  const targetAncestors = collectAncestors(state, targetId)
+
+  const items: InteractiveRebaseItem[] = []
+  let cur: string | undefined = headId
+  while (cur && !targetAncestors.has(cur)) {
+    const c = state.commits[cur]
+    if (c) {
+      items.unshift({ id: c.id, action: 'pick', message: c.message })
+    }
+    cur = c?.parentIds[0]
+  }
+  return items
+}
+
+export function applyInteractiveRebase(
+  state: RepoState,
+  targetRef: string,
+  items: InteractiveRebaseItem[],
+): CommandResult {
+  const targetId = resolveRef(state, targetRef)
+  if (!targetId) {
+    return { ok: false, state, explanation: `Target "${targetRef}" not found.` }
+  }
+
+  const next = cloneState(state)
+  const headBefore = getHeadCommitId(next)
+  let currentTip = targetId
+  let lastCreatedId: string | null = null
+
+  for (const item of items) {
+    if (item.action === 'drop') continue
+    const orig = next.commits[item.id]
+    if (!orig) continue
+
+    if (item.action === 'squash' && lastCreatedId && next.commits[lastCreatedId]) {
+      next.commits[lastCreatedId]!.message = item.message
+      next.commits[lastCreatedId]!.tree = {
+        ...next.commits[lastCreatedId]!.tree,
+        ...orig.tree,
+      }
+      continue
+    }
+
+    const newId = `c${next.nextCommitNum}`
+    next.nextCommitNum += 1
+    next.commits[newId] = {
+      id: newId,
+      message: item.message,
+      parentIds: [currentTip],
+      timestamp: Date.now(),
+      tree: { ...orig.tree },
+      copiedFromId: item.id,
+    }
+    next.commitOrder.push(newId)
+    currentTip = newId
+    lastCreatedId = newId
+  }
+
+  if (next.head.type === 'branch') {
+    next.branches[next.head.ref] = currentTip
+  } else {
+    next.head = { type: 'detached', commitId: currentTip }
+  }
+
+  next.reflog.push({
+    id: `r${next.reflog.length + 1}`,
+    headBefore,
+    headAfter: currentTip,
+    command: `git rebase -i ${targetRef}`,
+    description: `Interactive rebase onto ${targetRef} (${targetId})`,
+  })
+
+  return {
+    ok: true,
+    state: next,
+    explanation: `Completed interactive rebase onto ${targetRef}.`,
+  }
+}

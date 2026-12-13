@@ -5,6 +5,7 @@ import type { TerminalEntry } from '../composables/useGitPlayground'
 
 const props = defineProps<{
   entries: TerminalEntry[]
+  branches?: string[]
 }>()
 
 const emit = defineEmits<{
@@ -35,7 +36,31 @@ function submit() {
   input.value = ''
 }
 
+const GIT_SUBCOMMANDS = [
+  'init', 'add', 'status', 'commit', 'branch', 'switch', 'checkout',
+  'merge', 'rebase', 'cherry-pick', 'revert', 'reset', 'reflog',
+  'push', 'fetch', 'pull', 'clone',
+]
+
 function handleKeydown(e: KeyboardEvent) {
+  if (e.key === 'Tab') {
+    e.preventDefault()
+    const val = input.value
+    const parts = val.split(/\s+/)
+    if (parts[0] === 'git' && parts.length === 2) {
+      const match = GIT_SUBCOMMANDS.find((c) => c.startsWith(parts[1] ?? ''))
+      if (match) input.value = `git ${match} `
+    } else if (parts[0] === 'git' && parts.length >= 3) {
+      const partial = parts[parts.length - 1] ?? ''
+      const candidates = [...(props.branches ?? []), 'HEAD~1', 'origin/main']
+      const match = candidates.find((b) => b.startsWith(partial))
+      if (match) {
+        parts[parts.length - 1] = match
+        input.value = parts.join(' ')
+      }
+    }
+    return
+  }
   if (e.key === 'ArrowUp') {
     e.preventDefault()
     if (historyPos.value < cmdHistory.value.length - 1) {

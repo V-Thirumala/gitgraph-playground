@@ -2,8 +2,10 @@
 import { onMounted, ref } from 'vue'
 import { GitBranch, Undo2, Redo2, RotateCcw, Sun, Moon, BookOpen, UserPlus, HelpCircle } from 'lucide-vue-next'
 import CheatsheetModal from './components/CheatsheetModal.vue'
+import ConflictModal from './components/ConflictModal.vue'
 import ExplanationBar from './components/ExplanationBar.vue'
 import GraphCanvas from './components/GraphCanvas.vue'
+import InteractiveRebaseModal from './components/InteractiveRebaseModal.vue'
 import SpotlightTour, { type TourStep } from './components/SpotlightTour.vue'
 import TerminalPanel from './components/TerminalPanel.vue'
 import WorkingTreePanel from './components/WorkingTreePanel.vue'
@@ -23,12 +25,16 @@ const {
   lastExplanation,
   lastCommandOk,
   terminalLog,
+  pendingRebase,
   addUser,
   switchUser,
   run,
   undo,
   redo,
   resetPlayground,
+  resolveConflict,
+  applyRebase,
+  cancelRebase,
 } = useGitPlayground()
 
 const layout = useGraphLayout(state)
@@ -226,7 +232,7 @@ function dismissError() {
           />
         </div>
         <div data-tour="terminal" class="flex flex-col flex-1 min-h-0">
-          <TerminalPanel :entries="terminalLog" @run="run" />
+          <TerminalPanel :entries="terminalLog" :branches="Object.keys(state.branches)" @run="run" />
         </div>
       </aside>
     </main>
@@ -240,6 +246,19 @@ function dismissError() {
       :open="tourOpen"
       :steps="TOUR_STEPS"
       @close="closeTour"
+    />
+    <ConflictModal
+      :open="Boolean(state.pendingConflict)"
+      :files="state.pendingConflict?.files ?? []"
+      :target-ref="state.pendingConflict?.targetRef ?? ''"
+      @resolve="resolveConflict"
+    />
+    <InteractiveRebaseModal
+      :open="Boolean(pendingRebase)"
+      :target-ref="pendingRebase?.targetRef ?? ''"
+      :items="pendingRebase?.items ?? []"
+      @close="cancelRebase"
+      @apply="applyRebase"
     />
   </div>
 </template>

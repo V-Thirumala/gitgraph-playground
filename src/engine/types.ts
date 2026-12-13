@@ -33,6 +33,11 @@ export interface RepoState {
   stagingArea: Record<string, string>
   reflog: ReflogEntry[]
   nextCommitNum: number
+  pendingConflict?: {
+    targetRef: string
+    targetId: string
+    files: string[]
+  }
 }
 
 export interface CommandResult {

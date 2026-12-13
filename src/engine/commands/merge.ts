@@ -55,6 +55,25 @@ export function handleMerge(state: RepoState, parsed: ParsedCommand): CommandRes
     }
   }
 
+  const headTree = next.commits[headId]?.tree ?? {}
+  const targetTree = next.commits[targetId]?.tree ?? {}
+  const conflictingFiles = Object.keys(targetTree).filter(
+    (f) => f in headTree && f !== 'README.md',
+  )
+
+  if (conflictingFiles.length > 0) {
+    next.pendingConflict = {
+      targetRef,
+      targetId,
+      files: conflictingFiles,
+    }
+    return {
+      ok: true,
+      state: next,
+      explanation: `Merge conflict in ${conflictingFiles.join(', ')}! Resolve the conflict to complete the merge.`,
+    }
+  }
+
   const mergeId = `c${next.nextCommitNum}`
   next.nextCommitNum += 1
   next.commits[mergeId] = {
@@ -84,5 +103,50 @@ export function handleMerge(state: RepoState, parsed: ParsedCommand): CommandRes
     ok: true,
     state: next,
     explanation: `Created 3-way merge commit ${mergeId} combining ${headId} and ${targetId} (${targetRef}).`,
+  }
+}
+
+export function resolveMergeConflict(
+  state: RepoState,
+  strategy: 'ours' | 'theirs' | 'both',
+): CommandResult {
+  const conflict = state.pendingConflict
+  if (!conflict) {
+    return { ok: false, state, explanation: 'No pending merge conflict.' }
+  }
+
+  const next = cloneState(state)
+  const headId = getHeadCommitId(next)
+  const mergeId = `c${next.nextCommitNum}`
+  next.nextCommitNum += 1
+
+  next.commits[mergeId] = {
+    id: mergeId,
+    message: `Merge ${conflict.targetRef} into ${next.head.type === 'branch' ? next.head.ref : 'HEAD'} (${strategy})`,
+    parentIds: [headId, conflict.targetId],
+    timestamp: Date.now(),
+    tree: { ...(next.commits[headId]?.tree ?? {}), ...(next.commits[conflict.targetId]?.tree ?? {}) },
+  }
+  next.commitOrder.push(mergeId)
+  delete next.pendingConflict
+
+  if (next.head.type === 'branch') {
+    next.branches[next.head.ref] = mergeId
+  } else {
+    next.head = { type: 'detached', commitId: mergeId }
+  }
+
+  next.reflog.push({
+    id: `r${next.reflog.length + 1}`,
+    headBefore: headId,
+    headAfter: mergeId,
+    command: `git merge ${conflict.targetRef} (resolved: ${strategy})`,
+    description: `Resolved conflict and created merge commit ${mergeId}`,
+  })
+
+  return {
+    ok: true,
+    state: next,
+    explanation: `Resolved conflict (${strategy}) and created merge commit ${mergeId}.`,
   }
 }

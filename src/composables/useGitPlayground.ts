@@ -1,5 +1,7 @@
 import { computed, ref } from 'vue'
 import { executeCommand } from '../engine/commands'
+import { resolveMergeConflict } from '../engine/commands/merge'
+import { applyInteractiveRebase, getRebasePlan, type InteractiveRebaseItem } from '../engine/commands/rebase'
 import { cloneFromRemote } from '../engine/commands/remote'
 import { parseCommand } from '../engine/parser'
 import { createEmptyState } from '../engine/store'
@@ -78,6 +80,7 @@ export function useGitPlayground() {
   const lastExplanation = computed(() => activeUser.value.lastExplanation)
   const lastCommandOk = computed(() => activeUser.value.lastCommandOk)
   const terminalLog = computed(() => activeUser.value.terminalLog)
+  const pendingRebase = ref<{ targetRef: string; items: InteractiveRebaseItem[] } | null>(null)
 
   function addUser() {
     const nextName = DEFAULT_NAMES[users.value.length] ?? `Dev ${users.value.length + 1}`
@@ -113,6 +116,18 @@ export function useGitPlayground() {
     }
 
     const parsed = parseCommand(trimmed)
+    if (parsed?.program === 'git' && parsed.command === 'rebase' && parsed.flags.i) {
+      const targetRef = parsed.args[0] ?? 'main'
+      const items = getRebasePlan(state.value, targetRef)
+      if (items.length === 0) {
+        u.lastExplanation = `Nothing to rebase onto "${targetRef}".`
+        u.lastCommandOk = false
+      } else {
+        pendingRebase.value = { targetRef, items }
+      }
+      return
+    }
+
     let result
     if (parsed?.program === 'git' && parsed.command === 'clone') {
       const url = parsed.args[0] ?? ''
@@ -169,6 +184,34 @@ export function useGitPlayground() {
     activeUserId.value = users.value[0]!.id
   }
 
+  function resolveConflict(strategy: 'ours' | 'theirs' | 'both') {
+    const u = activeUser.value
+    const result = resolveMergeConflict(state.value, strategy)
+    u.lastExplanation = result.explanation
+    u.lastCommandOk = result.ok
+    if (result.ok) {
+      u.history = [...u.history.slice(0, u.historyIndex + 1), result.state]
+      u.historyIndex = u.history.length - 1
+    }
+  }
+
+  function applyRebase(items: InteractiveRebaseItem[]) {
+    if (!pendingRebase.value) return
+    const u = activeUser.value
+    const result = applyInteractiveRebase(state.value, pendingRebase.value.targetRef, items)
+    pendingRebase.value = null
+    u.lastExplanation = result.explanation
+    u.lastCommandOk = result.ok
+    if (result.ok) {
+      u.history = [...u.history.slice(0, u.historyIndex + 1), result.state]
+      u.historyIndex = u.history.length - 1
+    }
+  }
+
+  function cancelRebase() {
+    pendingRebase.value = null
+  }
+
   return {
     users,
     activeUserId,
@@ -180,11 +223,15 @@ export function useGitPlayground() {
     lastExplanation,
     lastCommandOk,
     terminalLog,
+    pendingRebase,
     addUser,
     switchUser,
     run,
     undo,
     redo,
     resetPlayground,
+    resolveConflict,
+    applyRebase,
+    cancelRebase,
   }
 }
