@@ -228,6 +228,7 @@ function dismissError() {
           <WorkingTreePanel
             :working-tree="state.workingTree"
             :staging-area="state.stagingArea"
+            :stash="state.stash"
             @run="run"
           />
         </div>

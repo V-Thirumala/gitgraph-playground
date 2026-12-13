@@ -9,6 +9,7 @@ import { handleRebase } from './rebase'
 import { handleReflog } from './reflog'
 import { handleFetch, handlePull, handlePush } from './remote'
 import { handleReset } from './reset'
+import { handleStash } from './stash'
 import { handleAdd, handleEdit, handleStatus, handleTouch } from './workingTree'
 
 export function executeCommand(state: RepoState, rawInput: string): CommandResult {
@@ -68,6 +69,8 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
       return handleFetch(state)
     case 'pull':
       return handlePull(state)
+    case 'stash':
+      return handleStash(state, parsed)
     default:
       return {
         ok: false,

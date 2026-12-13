@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { FilePlus, FolderGit2, CheckCircle2 } from 'lucide-vue-next'
-import type { FileStatus } from '../engine/types'
+import { FilePlus, FolderGit2, CheckCircle2, Archive } from 'lucide-vue-next'
+import type { FileStatus, StashEntry } from '../engine/types'
 
 const props = defineProps<{
   workingTree: Record<string, FileStatus>
   stagingArea: Record<string, string>
+  stash?: StashEntry[]
 }>()
 
 const emit = defineEmits<{
@@ -47,6 +48,15 @@ function createSampleFile() {
         >
           <CheckCircle2 class="w-3 h-3" />
           Stage All
+        </button>
+        <button
+          v-if="stash && stash.length > 0"
+          type="button"
+          class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded cursor-pointer bg-purple-600 hover:bg-purple-500 text-white transition-colors"
+          @click="emit('run', 'git stash pop')"
+        >
+          <Archive class="w-3 h-3" />
+          Pop Stash ({{ stash.length }})
         </button>
       </div>
     </div>

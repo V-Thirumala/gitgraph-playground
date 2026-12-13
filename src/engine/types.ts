@@ -21,6 +21,13 @@ export interface ReflogEntry {
   description: string
 }
 
+export interface StashEntry {
+  id: string
+  message: string
+  workingTree: Record<string, FileStatus>
+  stagingArea: Record<string, string>
+}
+
 export interface RepoState {
   initialized: boolean
   commits: Record<string, CommitNode>
@@ -31,6 +38,7 @@ export interface RepoState {
   head: HeadState
   workingTree: Record<string, FileStatus>
   stagingArea: Record<string, string>
+  stash: StashEntry[]
   reflog: ReflogEntry[]
   nextCommitNum: number
   pendingConflict?: {

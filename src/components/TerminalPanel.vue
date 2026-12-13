@@ -39,7 +39,7 @@ function submit() {
 const GIT_SUBCOMMANDS = [
   'init', 'add', 'status', 'commit', 'branch', 'switch', 'checkout',
   'merge', 'rebase', 'cherry-pick', 'revert', 'reset', 'reflog',
-  'push', 'fetch', 'pull', 'clone',
+  'push', 'fetch', 'pull', 'clone', 'stash',
 ]
 
 function handleKeydown(e: KeyboardEvent) {

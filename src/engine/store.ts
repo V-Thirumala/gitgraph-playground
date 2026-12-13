@@ -11,6 +11,7 @@ export function createEmptyState(): RepoState {
     head: { type: 'branch', ref: 'main' },
     workingTree: {},
     stagingArea: {},
+    stash: [],
     reflog: [],
     nextCommitNum: 1,
   }
@@ -41,6 +42,7 @@ export function createInitialState(): RepoState {
     head: { type: 'branch', ref: 'main' },
     workingTree: { 'README.md': 'clean' },
     stagingArea: {},
+    stash: [],
     reflog: [
       {
         id: 'r1',
