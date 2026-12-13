@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { GitBranch, Undo2, Redo2, RotateCcw, Sun, Moon, BookOpen, Users } from 'lucide-vue-next'
+import { GitBranch, Undo2, Redo2, RotateCcw, Sun, Moon, BookOpen, UserPlus } from 'lucide-vue-next'
 import CheatsheetModal from './components/CheatsheetModal.vue'
 import ExplanationBar from './components/ExplanationBar.vue'
 import GraphCanvas from './components/GraphCanvas.vue'
@@ -12,17 +12,20 @@ import { useTheme } from './composables/useTheme'
 
 const { theme, toggleTheme } = useTheme()
 const {
+  users,
+  activeUserId,
   state,
   canUndo,
   canRedo,
   lastExplanation,
   lastCommandOk,
   terminalLog,
+  addUser,
+  switchUser,
   run,
   undo,
   redo,
   resetPlayground,
-  teammatePush,
 } = useGitPlayground()
 
 const layout = useGraphLayout(state)
@@ -42,17 +45,35 @@ function handleSelectCommit(commitId: string) {
           <GitBranch class="w-4 h-4 text-emerald-500" />
           <span>GitGraph Playground</span>
         </div>
+
+        <!-- User Tabs -->
+        <div class="flex items-center gap-1 pl-2 border-l border-slate-200 dark:border-slate-700">
+          <button
+            v-for="u in users"
+            :key="u.id"
+            type="button"
+            class="px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer transition-colors"
+            :class="
+              u.id === activeUserId
+                ? 'bg-emerald-600 text-white'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            "
+            @click="switchUser(u.id)"
+          >
+            {{ u.name }}
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md cursor-pointer bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors"
+            @click="addUser"
+          >
+            <UserPlus class="w-3.5 h-3.5" />
+            <span class="hidden sm:inline">Add User</span>
+          </button>
+        </div>
       </div>
 
       <div class="flex items-center gap-1.5">
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md cursor-pointer bg-purple-100 dark:bg-purple-500/20 hover:bg-purple-200 dark:hover:bg-purple-500/30 text-purple-800 dark:text-purple-300 border border-purple-300/60 dark:border-purple-500/30 transition-colors"
-          @click="teammatePush"
-        >
-          <Users class="w-3.5 h-3.5" />
-          <span class="hidden sm:inline">Teammate Push</span>
-        </button>
         <button
           type="button"
           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md cursor-pointer bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors mr-1"
