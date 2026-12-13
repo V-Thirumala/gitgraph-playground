@@ -1,4 +1,4 @@
-export type FileStatus = 'untracked' | 'modified' | 'clean'
+export type FileStatus = 'untracked' | 'modified' | 'clean' | 'deleted'
 
 export interface CommitNode {
   id: string
@@ -57,7 +57,7 @@ export interface CommandResult {
 }
 
 export interface ParsedCommand {
-  program: 'git' | 'touch' | 'edit' | 'playground'
+  program: 'git' | 'touch' | 'edit' | 'rm' | 'playground'
   command: string
   args: string[]
   flags: Record<string, string | boolean>

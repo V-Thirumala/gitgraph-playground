@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { FilePlus, FolderGit2, CheckCircle2, Archive } from 'lucide-vue-next'
+import { FilePlus, FolderGit2, CheckCircle2, Archive, X } from 'lucide-vue-next'
 import type { FileStatus, StashEntry } from '../engine/types'
 
 const props = defineProps<{
@@ -22,7 +22,10 @@ const trackedFiles = computed(() =>
 const stagedFiles = computed(() => Object.entries(props.stagingArea))
 
 function createSampleFile() {
-  const idx = Object.keys(props.workingTree).length + 1
+  let idx = 1
+  while (`file${idx}.ts` in props.workingTree || `file${idx}.ts` in props.stagingArea) {
+    idx += 1
+  }
   emit('run', `touch file${idx}.ts`)
 }
 </script>
@@ -77,20 +80,48 @@ function createSampleFile() {
           <span
             v-for="[file, status] in dirtyFiles"
             :key="file"
-            class="px-1.5 py-0.5 rounded font-mono text-[11px] bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-300/60 dark:border-amber-500/30"
+            :class="[
+              'inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[11px] border',
+              status === 'deleted'
+                ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300 border-rose-300/60 dark:border-rose-500/30'
+                : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 border-amber-300/60 dark:border-amber-500/30',
+            ]"
           >
-            {{ file }} ({{ status }})
+            <span>{{ file }} ({{ status }})</span>
+            <button
+              v-if="status !== 'deleted'"
+              type="button"
+              :aria-label="`Remove ${file}`"
+              :title="`Delete ${file}`"
+              class="p-0.5 rounded cursor-pointer hover:bg-black/10 dark:hover:bg-white/10"
+              @click="emit('run', `rm ${file}`)"
+            >
+              <X class="w-2.5 h-2.5" />
+            </button>
           </span>
-          <button
+          <span
             v-for="[file] in trackedFiles"
             :key="file"
-            type="button"
-            :title="`Click to edit ${file}`"
-            class="px-1.5 py-0.5 rounded font-mono text-[11px] cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors"
-            @click="emit('run', `edit ${file}`)"
+            class="inline-flex items-center gap-0.5 rounded font-mono text-[11px] bg-slate-100 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
           >
-            {{ file }} (tracked)
-          </button>
+            <button
+              type="button"
+              :title="`Click to edit ${file}`"
+              class="px-1.5 py-0.5 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 rounded-l transition-colors"
+              @click="emit('run', `edit ${file}`)"
+            >
+              {{ file }} (tracked)
+            </button>
+            <button
+              type="button"
+              :aria-label="`Remove ${file}`"
+              :title="`Delete ${file}`"
+              class="pr-1 py-0.5 cursor-pointer hover:text-rose-600 dark:hover:text-rose-400"
+              @click="emit('run', `rm ${file}`)"
+            >
+              <X class="w-2.5 h-2.5" />
+            </button>
+          </span>
         </div>
       </div>
 

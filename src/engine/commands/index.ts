@@ -11,7 +11,7 @@ import { handleReflog } from './reflog'
 import { handleFetch, handlePull, handlePush } from './remote'
 import { handleReset } from './reset'
 import { handleStash } from './stash'
-import { handleAdd, handleEdit, handleStatus, handleTouch } from './workingTree'
+import { handleAdd, handleEdit, handleGitRm, handleRm, handleStatus, handleTouch } from './workingTree'
 
 export function executeCommand(state: RepoState, rawInput: string): CommandResult {
   const parsed = parseCommand(rawInput)
@@ -26,6 +26,7 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
 
   if (parsed.program === 'touch') return handleTouch(state, parsed)
   if (parsed.program === 'edit') return handleEdit(state, parsed)
+  if (parsed.program === 'rm') return handleRm(state, parsed)
 
   if (parsed.command === 'init') {
     return handleInit(state)
@@ -43,6 +44,8 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
   switch (parsed.command) {
     case 'add':
       return handleAdd(state, parsed)
+    case 'rm':
+      return handleGitRm(state, parsed)
     case 'status':
       return handleStatus(state)
     case 'commit':

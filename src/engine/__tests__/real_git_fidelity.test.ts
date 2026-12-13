@@ -143,4 +143,39 @@ describe('Real Git Fidelity (False-Positive Prevention)', () => {
     expect(showRes.ok).toBe(true)
     expect(showRes.output).toContain('~ README.md')
   })
+
+  it('removes an untracked file immediately with rm', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch temp.ts').state
+    expect(state.workingTree['temp.ts']).toBe('untracked')
+
+    const res = executeCommand(state, 'rm temp.ts')
+    expect(res.ok).toBe(true)
+    expect(res.state.workingTree['temp.ts']).toBeUndefined()
+  })
+
+  it('marks a tracked file as deleted with rm and removes it from tree on git add + git commit', () => {
+    let state = createInitialState()
+    const rmRes = executeCommand(state, 'rm README.md')
+    expect(rmRes.ok).toBe(true)
+    expect(rmRes.state.workingTree['README.md']).toBe('deleted')
+
+    const addRes = executeCommand(rmRes.state, 'git add README.md')
+    expect(addRes.ok).toBe(true)
+    expect(addRes.state.stagingArea['README.md']).toBe('deleted')
+    expect(addRes.state.workingTree['README.md']).toBeUndefined()
+
+    const commitRes = executeCommand(addRes.state, 'git commit -m "remove readme"')
+    expect(commitRes.ok).toBe(true)
+    const headId = commitRes.state.branches['main']!
+    expect(commitRes.state.commits[headId]?.tree['README.md']).toBeUndefined()
+  })
+
+  it('stages tracked file removal directly with git rm', () => {
+    const state = createInitialState()
+    const res = executeCommand(state, 'git rm README.md')
+    expect(res.ok).toBe(true)
+    expect(res.state.stagingArea['README.md']).toBe('deleted')
+    expect(res.state.workingTree['README.md']).toBeUndefined()
+  })
 })

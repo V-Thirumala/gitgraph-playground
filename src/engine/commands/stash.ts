@@ -47,11 +47,11 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
   const next = cloneState(state)
   const headId = getHeadCommitId(next)
   const branchName = next.head.type === 'branch' ? next.head.ref : 'detached'
-  const stashedWorking: Record<string, 'untracked' | 'modified'> = {}
+  const stashedWorking: Record<string, 'untracked' | 'modified' | 'deleted'> = {}
   for (const [file, status] of dirtyEntries) {
     if (status !== 'clean') {
       stashedWorking[file] = status
-      if (status === 'modified') {
+      if (status === 'modified' || status === 'deleted') {
         next.workingTree[file] = 'clean'
       } else {
         delete next.workingTree[file]

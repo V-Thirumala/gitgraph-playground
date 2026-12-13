@@ -36,7 +36,7 @@ export function parseCommand(raw: string): ParsedCommand | null {
   if (tokens.length === 0) return null
 
   const first = tokens[0]!
-  if (first === 'touch' || first === 'edit') {
+  if (first === 'touch' || first === 'edit' || first === 'rm') {
     return {
       program: first,
       command: first,

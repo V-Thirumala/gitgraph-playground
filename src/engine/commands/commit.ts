@@ -58,8 +58,12 @@ export function handleCommit(state: RepoState, parsed: ParsedCommand): CommandRe
     : (headCommitId ? [headCommitId] : [])
 
   const newTree = { ...(parentCommit?.tree ?? {}) }
-  for (const file of Object.keys(next.stagingArea)) {
-    newTree[file] = newId
+  for (const [file, stagedStatus] of Object.entries(next.stagingArea)) {
+    if (stagedStatus === 'deleted') {
+      delete newTree[file]
+    } else {
+      newTree[file] = newId
+    }
   }
 
   next.commits[newId] = {

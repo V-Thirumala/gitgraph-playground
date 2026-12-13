@@ -45,4 +45,31 @@ describe('WorkingTreePanel', () => {
     await stageBtn!.trigger('click')
     expect(wrapper.emitted('run')).toEqual([['git add .']])
   })
+
+  it('emits rm command when clicking delete button on untracked or tracked file', async () => {
+    const wrapper = mount(WorkingTreePanel, {
+      props: {
+        workingTree: { 'README.md': 'clean', 'app.ts': 'untracked' },
+        stagingArea: {},
+      },
+    })
+
+    await wrapper.find('button[aria-label="Remove app.ts"]').trigger('click')
+    await wrapper.find('button[aria-label="Remove README.md"]').trigger('click')
+
+    expect(wrapper.emitted('run')).toEqual([['rm app.ts'], ['rm README.md']])
+  })
+
+  it('chooses a non-colliding filename when clicking + File', async () => {
+    const wrapper = mount(WorkingTreePanel, {
+      props: {
+        workingTree: { 'file2.ts': 'untracked' },
+        stagingArea: {},
+      },
+    })
+
+    const addFileBtn = wrapper.findAll('button').find((b) => b.text().includes('+ File'))
+    await addFileBtn!.trigger('click')
+    expect(wrapper.emitted('run')).toEqual([['touch file1.ts']])
+  })
 })
