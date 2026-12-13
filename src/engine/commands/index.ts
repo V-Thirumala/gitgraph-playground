@@ -7,6 +7,7 @@ import { handleInit } from './init'
 import { handleMerge } from './merge'
 import { handleRebase } from './rebase'
 import { handleReflog } from './reflog'
+import { handleFetch, handlePull, handlePush } from './remote'
 import { handleReset } from './reset'
 import { handleAdd, handleEdit, handleStatus, handleTouch } from './workingTree'
 
@@ -61,6 +62,12 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
       return handleReset(state, parsed)
     case 'reflog':
       return handleReflog(state)
+    case 'push':
+      return handlePush(state, parsed)
+    case 'fetch':
+      return handleFetch(state)
+    case 'pull':
+      return handlePull(state)
     default:
       return {
         ok: false,

@@ -1,0 +1,159 @@
+import { cloneState, getHeadCommitId } from '../store'
+import type { CommandResult, ParsedCommand, RepoState } from '../types'
+
+function isAncestor(state: RepoState, ancestorId: string, descendantId: string): boolean {
+  const visited = new Set<string>()
+  const queue = [descendantId]
+  while (queue.length > 0) {
+    const id = queue.shift()!
+    if (id === ancestorId) return true
+    if (visited.has(id)) continue
+    visited.add(id)
+    const commit = state.commits[id]
+    if (commit) queue.push(...commit.parentIds)
+  }
+  return false
+}
+
+export function handlePush(state: RepoState, parsed: ParsedCommand): CommandResult {
+  if (state.head.type !== 'branch') {
+    return {
+      ok: false,
+      state,
+      explanation: 'Cannot push from a detached HEAD. Switch to a branch first.',
+      error: 'fatal: You are not currently on a branch.',
+    }
+  }
+
+  const branch = parsed.args[0] ?? state.head.ref
+  const localTip = state.branches[branch]
+  if (!localTip) {
+    return { ok: false, state, explanation: `Branch "${branch}" not found.`, error: `src refspec ${branch} does not match any` }
+  }
+
+  const remoteTip = state.remoteBranches[branch]
+  const isForce = Boolean(parsed.flags.force || parsed.flags.f)
+
+  if (remoteTip && !isAncestor(state, remoteTip, localTip) && !isForce) {
+    return {
+      ok: false,
+      state,
+      explanation: `Push rejected: origin/${branch} (${remoteTip}) has commits you don't have locally. Run "git pull" or "git fetch" first!`,
+      error: `! [rejected] ${branch} -> ${branch} (non-fast-forward)`,
+    }
+  }
+
+  const next = cloneState(state)
+  next.remoteBranches[branch] = localTip
+  next.trackingBranches[`origin/${branch}`] = localTip
+
+  return {
+    ok: true,
+    state: next,
+    explanation: `Pushed "${branch}" (${localTip}) to origin/${branch}.`,
+    output: `To origin\n   ${remoteTip ?? 'new branch'} -> ${branch}`,
+  }
+}
+
+export function handleFetch(state: RepoState): CommandResult {
+  const next = cloneState(state)
+  for (const [branch, commitId] of Object.entries(next.remoteBranches)) {
+    next.trackingBranches[`origin/${branch}`] = commitId
+  }
+  return {
+    ok: true,
+    state: next,
+    explanation: 'Fetched latest commits from origin and updated origin/* tracking branches.',
+    output: 'From origin\n * fetched remote branches',
+  }
+}
+
+export function handlePull(state: RepoState): CommandResult {
+  if (state.head.type !== 'branch') {
+    return {
+      ok: false,
+      state,
+      explanation: 'Cannot pull into a detached HEAD. Switch to a branch first.',
+      error: 'You are not currently on a branch.',
+    }
+  }
+
+  const fetched = handleFetch(state).state
+  const branch = fetched.head.type === 'branch' ? fetched.head.ref : 'main'
+  const remoteTip = fetched.trackingBranches[`origin/${branch}`]
+  const localTip = fetched.branches[branch]
+
+  if (!remoteTip || remoteTip === localTip || (localTip && isAncestor(fetched, remoteTip, localTip))) {
+    return {
+      ok: true,
+      state: fetched,
+      explanation: `Already up to date with origin/${branch}.`,
+    }
+  }
+
+  const next = cloneState(fetched)
+  if (localTip && isAncestor(next, localTip, remoteTip)) {
+    next.branches[branch] = remoteTip
+    return {
+      ok: true,
+      state: next,
+      explanation: `Pulled origin/${branch}: fast-forwarded "${branch}" to ${remoteTip}.`,
+    }
+  }
+
+  const mergeId = `c${next.nextCommitNum}`
+  next.nextCommitNum += 1
+  next.commits[mergeId] = {
+    id: mergeId,
+    message: `Merge origin/${branch} into ${branch}`,
+    parentIds: localTip ? [localTip, remoteTip] : [remoteTip],
+    timestamp: Date.now(),
+    tree: { ...(next.commits[localTip ?? '']?.tree ?? {}), ...(next.commits[remoteTip]?.tree ?? {}) },
+  }
+  next.commitOrder.push(mergeId)
+  next.branches[branch] = mergeId
+
+  next.reflog.push({
+    id: `r${next.reflog.length + 1}`,
+    headBefore: getHeadCommitId(state),
+    headAfter: mergeId,
+    command: 'git pull',
+    description: `Pulled and merged origin/${branch} into ${branch}`,
+  })
+
+  return {
+    ok: true,
+    state: next,
+    explanation: `Pulled origin/${branch} and created merge commit ${mergeId} combining your work with your teammate's.`,
+  }
+}
+
+export function simulateTeammatePush(state: RepoState): CommandResult {
+  const next = cloneState(state)
+  if (!next.initialized) {
+    next.initialized = true
+    next.head = { type: 'branch', ref: 'main' }
+  }
+
+  const remoteTip = next.remoteBranches['main'] ?? next.branches['main']
+  const newId = `c${next.nextCommitNum}`
+  next.nextCommitNum += 1
+
+  next.commits[newId] = {
+    id: newId,
+    message: `Teammate (Bob): update ${newId}`,
+    parentIds: remoteTip ? [remoteTip] : [],
+    timestamp: Date.now(),
+    tree: { ...(remoteTip ? next.commits[remoteTip]?.tree : {}), [`bob_${newId}.ts`]: 'clean' },
+  }
+  next.commitOrder.push(newId)
+  next.remoteBranches['main'] = newId
+  next.trackingBranches['origin/main'] = newId
+
+  return {
+    ok: true,
+    state: next,
+    explanation: `Teammate (Bob) pushed ${newId} to origin/main! Your local main is now behind—try "git pull" or "git push" to see what happens.`,
+    output: `Teammate (Bob) pushed ${newId} -> origin/main`,
+  }
+}

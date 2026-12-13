@@ -185,7 +185,7 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
             width="84"
             height="20"
             rx="6"
-            :fill="branch === 'main' ? '#22C55E' : '#38BDF8'"
+            :fill="branch.startsWith('origin/') ? '#A855F7' : branch === 'main' ? '#22C55E' : '#38BDF8'"
           />
           <text
             text-anchor="middle"

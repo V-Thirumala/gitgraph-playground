@@ -44,6 +44,10 @@ export function computeGraphLayout(state: RepoState): GraphLayout {
     if (!branchMap[commitId]) branchMap[commitId] = []
     branchMap[commitId]!.push(branchName)
   }
+  for (const [remoteName, commitId] of Object.entries(state.trackingBranches)) {
+    if (!branchMap[commitId]) branchMap[commitId] = []
+    branchMap[commitId]!.push(remoteName)
+  }
 
   const laneByCommit: Record<string, number> = {}
   const rowByCommit: Record<string, number> = {}

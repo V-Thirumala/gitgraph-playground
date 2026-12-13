@@ -26,6 +26,8 @@ export interface RepoState {
   commits: Record<string, CommitNode>
   commitOrder: string[]
   branches: Record<string, string>
+  remoteBranches: Record<string, string>
+  trackingBranches: Record<string, string>
   head: HeadState
   workingTree: Record<string, FileStatus>
   stagingArea: Record<string, string>

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { executeCommand } from '../engine/commands'
+import { simulateTeammatePush } from '../engine/commands/remote'
 import { createEmptyState } from '../engine/store'
 import type { RepoState } from '../engine/types'
 
@@ -86,6 +87,23 @@ export function useGitPlayground() {
     lastCommandOk.value = true
   }
 
+  function teammatePush() {
+    const result = simulateTeammatePush(state.value)
+    lastExplanation.value = result.explanation
+    lastCommandOk.value = result.ok
+    terminalLog.value.push({
+      id: entryCounter++,
+      command: '[teammate] git push origin main',
+      ok: result.ok,
+      output: result.output,
+      error: result.error,
+    })
+    if (result.ok) {
+      history.value = [...history.value.slice(0, historyIndex.value + 1), result.state]
+      historyIndex.value = history.value.length - 1
+    }
+  }
+
   return {
     state,
     canUndo,
@@ -97,5 +115,6 @@ export function useGitPlayground() {
     undo,
     redo,
     resetPlayground,
+    teammatePush,
   }
 }

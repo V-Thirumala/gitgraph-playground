@@ -6,6 +6,8 @@ export function createEmptyState(): RepoState {
     commits: {},
     commitOrder: [],
     branches: {},
+    remoteBranches: {},
+    trackingBranches: {},
     head: { type: 'branch', ref: 'main' },
     workingTree: {},
     stagingArea: {},
@@ -29,6 +31,12 @@ export function createInitialState(): RepoState {
     commitOrder: ['c1'],
     branches: {
       main: 'c1',
+    },
+    remoteBranches: {
+      main: 'c1',
+    },
+    trackingBranches: {
+      'origin/main': 'c1',
     },
     head: { type: 'branch', ref: 'main' },
     workingTree: { 'README.md': 'clean' },
@@ -99,7 +107,12 @@ export function resolveRef(state: RepoState, ref: string): string | null {
 
 export function getReachableCommitIds(state: RepoState): Set<string> {
   const reachable = new Set<string>()
-  const queue: string[] = [...Object.values(state.branches), getHeadCommitId(state)].filter(Boolean)
+  const queue: string[] = [
+    ...Object.values(state.branches),
+    ...Object.values(state.trackingBranches),
+    ...Object.values(state.remoteBranches),
+    getHeadCommitId(state),
+  ].filter(Boolean)
 
   while (queue.length > 0) {
     const id = queue.shift()!
