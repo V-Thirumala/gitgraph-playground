@@ -1,19 +1,25 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ZoomIn, ZoomOut, Maximize2, GitBranch, GitCommit } from 'lucide-vue-next'
+import { ZoomIn, ZoomOut, Maximize2, GitBranch, GitCommit, X } from 'lucide-vue-next'
 import type { GraphLayout } from '../composables/useGraphLayout'
+import type { CommitNode } from '../engine/types'
 
 const props = defineProps<{
   layout: GraphLayout
   initialized: boolean
+  commits?: Record<string, CommitNode>
   repoUrl?: string
   cloneTargets?: { ownerName: string; url: string }[]
 }>()
 
 const emit = defineEmits<{
-  (e: 'selectCommit', commitId: string): void
   (e: 'run', command: string): void
 }>()
+
+const selectedCommitId = ref<string | null>(null)
+const selectedCommit = computed(() =>
+  selectedCommitId.value && props.commits ? props.commits[selectedCommitId.value] ?? null : null,
+)
 
 const zoom = ref(1)
 const LANE_COLORS = ['#22C55E', '#38BDF8', '#A78BFA', '#F59E0B', '#EC4899']
@@ -112,6 +118,54 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
       </div>
     </div>
 
+    <!-- Commit Inspector Popover -->
+    <div
+      v-if="selectedCommit"
+      class="absolute bottom-14 right-3 z-20 w-72 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-[#0E1223]/95 shadow-xl p-3.5 space-y-2.5 text-xs"
+    >
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-1.5 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+          <GitCommit class="w-3.5 h-3.5" />
+          <span>{{ selectedCommit.id }}</span>
+        </div>
+        <button
+          type="button"
+          aria-label="Close commit inspector"
+          class="p-0.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+          @click="selectedCommitId = null"
+        >
+          <X class="w-3.5 h-3.5" />
+        </button>
+      </div>
+      <p class="font-medium text-slate-800 dark:text-slate-100">{{ selectedCommit.message }}</p>
+      <div class="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
+        <div>
+          <span class="font-semibold">Parents:</span>
+          <span class="font-mono ml-1">{{ selectedCommit.parentIds.length ? selectedCommit.parentIds.join(', ') : 'none (root)' }}</span>
+        </div>
+        <div>
+          <span class="font-semibold">Files:</span>
+          <span class="font-mono ml-1">{{ Object.keys(selectedCommit.tree).length ? Object.keys(selectedCommit.tree).join(', ') : 'none' }}</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 pt-1">
+        <button
+          type="button"
+          class="flex-1 px-2 py-1 text-[11px] font-semibold rounded cursor-pointer bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+          @click="emit('run', `git checkout ${selectedCommit.id}`); selectedCommitId = null"
+        >
+          Checkout
+        </button>
+        <button
+          type="button"
+          class="flex-1 px-2 py-1 text-[11px] font-semibold rounded cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+          @click="emit('run', `git cherry-pick ${selectedCommit.id}`); selectedCommitId = null"
+        >
+          Cherry-Pick
+        </button>
+      </div>
+    </div>
+
     <!-- Graph Legend -->
     <div class="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-3 px-3 py-1.5 rounded-lg bg-white/90 dark:bg-[#0E1223]/90 border border-slate-200 dark:border-slate-800 shadow-sm text-[11px] text-slate-600 dark:text-slate-300">
       <div class="flex items-center gap-1.5">
@@ -163,7 +217,7 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
         :transform="`translate(${node.x}, ${node.y})`"
         :opacity="node.isReachable ? 1 : 0.35"
         class="cursor-pointer transition-all duration-300"
-        @click="emit('selectCommit', node.id)"
+        @click="selectedCommitId = node.id"
       >
         <circle
           v-if="node.isHead"

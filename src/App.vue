@@ -214,9 +214,9 @@ function dismissError() {
           <GraphCanvas
             :layout="layout"
             :initialized="state.initialized"
+            :commits="state.commits"
             :repo-url="activeUser.repoUrl"
             :clone-targets="availableRepos"
-            @select-commit="handleSelectCommit"
             @run="run"
           />
         </div>
