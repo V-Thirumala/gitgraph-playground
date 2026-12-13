@@ -254,11 +254,11 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
 
         <!-- Commit message -->
         <text
-          x="32"
+          x="30"
           dy="0.35em"
           class="text-sm font-medium fill-slate-700 dark:fill-slate-200 select-none"
         >
-          {{ node.message.length > 28 ? node.message.slice(0, 28) + '…' : node.message }}
+          {{ node.message.length > 18 ? node.message.slice(0, 18) + '…' : node.message }}
         </text>
 
         <!-- Branch Pills & HEAD -->

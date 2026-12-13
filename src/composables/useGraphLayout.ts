@@ -30,7 +30,7 @@ export interface GraphLayout {
   height: number
 }
 
-const LANE_WIDTH = 150
+const LANE_WIDTH = 240
 const ROW_HEIGHT = 105
 const PADDING_X = 160
 const PADDING_Y = 90
