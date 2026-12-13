@@ -98,6 +98,16 @@ function runAndClose(cmd: string) {
       </div>
 
       <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <div class="p-3.5 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/25 text-xs space-y-1">
+          <div class="font-semibold text-emerald-800 dark:text-emerald-300">Git in 30 Seconds</div>
+          <p class="text-slate-700 dark:text-slate-300 leading-relaxed">
+            <strong>Working Directory</strong> = Your desk (files you edit) ·
+            <strong>Staging Area</strong> = The box you pack before saving ·
+            <strong>Commit</strong> = A saved checkpoint you can always return to ·
+            <strong>Branch</strong> = A safe parallel timeline to experiment on.
+          </p>
+        </div>
+
         <div v-for="section in SECTIONS" :key="section.title" class="space-y-2">
           <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {{ section.title }}

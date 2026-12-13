@@ -149,4 +149,13 @@ describe('WorkingTreePanel', () => {
     expect(wrapper.find('textarea[aria-label="File content editor"]').exists()).toBe(false)
     expect(wrapper.emitted('run')).toBeUndefined()
   })
+
+  it('provides plain-English tooltips on Working Directory and Staging Area headers', () => {
+    const wrapper = mount(WorkingTreePanel, {
+      props: { workingTree: {}, stagingArea: {} },
+    })
+
+    expect(wrapper.find('[data-glossary="working-dir"]').attributes('title')).toContain('desk')
+    expect(wrapper.find('[data-glossary="staging-area"]').attributes('title')).toContain('box')
+  })
 })

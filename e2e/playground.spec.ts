@@ -57,7 +57,7 @@ test.describe('GitGraph Playground Real-Browser E2E', () => {
     await page.locator('#level-select').selectOption('rescue-reflog')
     await expect(page.getByText('Restore "main" back to commit c2.')).toBeVisible()
     await page.getByRole('button', { name: 'Hints' }).click()
-    await expect(page.locator('code', { hasText: 'git reset --hard c2' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'git reset --hard c2' })).toBeVisible()
 
     await runTerminal(page, 'git reset --hard c2')
     await expect(page.getByText('Level Complete!')).toBeVisible()
@@ -193,5 +193,23 @@ test.describe('GitGraph Playground Real-Browser E2E', () => {
     await expect(page.locator('svg.w-full')).toContainText('c5')
     await runTerminal(page, 'git log --oneline -n 2')
     await expect(page.getByText('c5 (HEAD -> feat) first feat')).toBeVisible()
+  })
+
+  test('zero-knowledge beginner can start Guided Basics and complete it in 1-click steps', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gitgraph-tour-seen', '1')
+    })
+    await page.goto('')
+
+    await page.getByRole('button', { name: /Start Guided Basics/i }).click()
+    await expect(page.locator('#level-select')).toHaveValue('init-first-commit')
+
+    await page.getByRole('button', { name: 'Hints' }).click()
+    for (const cmd of ['git init', 'touch README.md', 'git add .', 'git commit -m "initial commit"']) {
+      await page.locator('section').getByRole('button', { name: cmd, exact: true }).click()
+    }
+
+    await expect(page.getByText('Level Complete!')).toBeVisible()
+    await expect(page.locator('svg.w-full')).toContainText('c1')
   })
 })

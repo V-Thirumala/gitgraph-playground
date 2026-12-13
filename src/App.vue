@@ -14,6 +14,7 @@ import { useGitPlayground } from './composables/useGitPlayground'
 import { useGraphLayout } from './composables/useGraphLayout'
 import { useTheme } from './composables/useTheme'
 import { LEVELS } from './data/levels'
+import { parseCommand } from './engine/parser'
 
 const { theme, toggleTheme } = useTheme()
 const {
@@ -259,13 +260,23 @@ function dismissError() {
             </button>
           </div>
           <div v-if="showHints" class="w-full flex flex-wrap gap-1.5 pt-1">
-            <code
-              v-for="(hint, idx) in currentLevel.hints"
-              :key="idx"
-              class="px-2 py-0.5 rounded font-mono text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-            >
-              {{ hint }}
-            </code>
+            <template v-for="(hint, idx) in currentLevel.hints" :key="idx">
+              <button
+                v-if="parseCommand(hint)"
+                type="button"
+                title="Click to run this step"
+                class="px-2 py-0.5 rounded font-mono text-[11px] cursor-pointer bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 transition-colors"
+                @click="run(hint)"
+              >
+                {{ hint }}
+              </button>
+              <code
+                v-else
+                class="px-2 py-0.5 rounded font-mono text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+              >
+                {{ hint }}
+              </code>
+            </template>
           </div>
         </div>
         <div data-tour="graph" class="flex flex-1 min-h-0">
@@ -278,6 +289,7 @@ function dismissError() {
             :has-working-files="Object.keys(state.workingTree).length > 0"
             :has-staged-files="Object.keys(state.stagingArea).length > 0"
             @run="run"
+            @start-basics="selectLevel('init-first-commit')"
           />
         </div>
       </section>

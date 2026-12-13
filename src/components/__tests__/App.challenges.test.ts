@@ -114,4 +114,24 @@ describe('App Guided Challenges & Rebase Conflict UI', () => {
     expect(wrapper.text()).not.toContain('Rebase Conflict Detected')
     expect(wrapper.text()).toContain('Aborted rebase')
   })
+
+  it('starts Guided Basics from empty state and lets beginners run command hints in 1 click', async () => {
+    const wrapper = mount(App, {
+      global: { stubs: { Teleport: true } },
+    })
+
+    const basicsBtn = wrapper.findAll('button').find((b) => b.text().includes('Start Guided Basics'))!
+    await basicsBtn.trigger('click')
+
+    expect((wrapper.find('select#level-select').element as HTMLSelectElement).value).toBe('init-first-commit')
+    await wrapper.findAll('button').find((b) => b.text().includes('Hints'))!.trigger('click')
+
+    for (const cmd of ['git init', 'touch README.md', 'git add .', 'git commit -m "initial commit"']) {
+      const hintBtn = wrapper.findAll('button').find((b) => b.text().trim() === cmd)!
+      expect(hintBtn).toBeDefined()
+      await hintBtn.trigger('click')
+    }
+
+    expect(wrapper.text()).toContain('Level Complete!')
+  })
 })

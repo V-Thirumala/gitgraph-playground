@@ -17,6 +17,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'run', command: string): void
+  (e: 'start-basics'): void
 }>()
 
 const selectedCommitId = ref<string | null>(null)
@@ -115,14 +116,22 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
                   : 'Your empty repo is ready on branch main. Create a file in the working tree first, then stage and commit it.'
           }}
         </p>
-        <button
-          v-if="!initialized"
-          type="button"
-          class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
-          @click="emit('run', 'git init')"
-        >
-          Initialize Repository (git init)
-        </button>
+        <div v-if="!initialized" class="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+            @click="emit('run', 'git init')"
+          >
+            Initialize Repository (git init)
+          </button>
+          <button
+            type="button"
+            class="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+            @click="emit('start-basics')"
+          >
+            Never used Git? Start Guided Basics
+          </button>
+        </div>
         <div v-if="!initialized && cloneTargets && cloneTargets.length > 0" class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
           <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Or collaborate on an existing project:
@@ -229,23 +238,43 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
 
     <!-- Graph Legend -->
     <div class="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-3 px-3 py-1.5 rounded-lg bg-white/90 dark:bg-[#0E1223]/90 border border-slate-200 dark:border-slate-800 shadow-sm text-[11px] text-slate-600 dark:text-slate-300">
-      <div class="flex items-center gap-1.5">
+      <div
+        data-legend="head"
+        title="HEAD = where you are currently standing in the commit history."
+        class="flex items-center gap-1.5 cursor-help"
+      >
         <span class="w-3 h-3 rounded-full border-2 border-dashed border-amber-500 inline-block" />
         <span>HEAD (You are here)</span>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div
+        data-legend="main"
+        title="main = your primary project timeline."
+        class="flex items-center gap-1.5 cursor-help"
+      >
         <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" />
         <span>main</span>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div
+        data-legend="branch"
+        title="Branch = a safe parallel timeline to experiment without breaking main."
+        class="flex items-center gap-1.5 cursor-help"
+      >
         <span class="w-2.5 h-2.5 rounded-sm bg-sky-400 inline-block" />
         <span>Branch</span>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div
+        data-legend="orphaned"
+        title="Orphaned = unreachable commit you can still rescue with git reflog."
+        class="flex items-center gap-1.5 cursor-help"
+      >
         <span class="w-2.5 h-2.5 rounded-full bg-slate-400 opacity-35 inline-block" />
         <span>Orphaned (in reflog)</span>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div
+        data-legend="copied"
+        title="Copied = duplicated commit created by rebase or cherry-pick."
+        class="flex items-center gap-1.5 cursor-help"
+      >
         <span class="w-4 border-t-2 border-dashed border-amber-500 inline-block" />
         <span>Copied (rebase/cherry-pick)</span>
       </div>

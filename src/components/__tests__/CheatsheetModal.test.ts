@@ -50,4 +50,14 @@ describe('CheatsheetModal', () => {
     expect(wrapper.emitted('run')).toHaveLength(1)
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
+
+  it('displays a plain-English Git in 30 Seconds analogy card for zero-knowledge users', () => {
+    const wrapper = mount(CheatsheetModal, {
+      props: { open: true },
+    })
+
+    expect(wrapper.text()).toContain('Git in 30 Seconds')
+    expect(wrapper.text()).toContain('Your desk')
+    expect(wrapper.text()).toContain('saved checkpoint')
+  })
 })

@@ -300,4 +300,21 @@ describe('GraphCanvas', () => {
     await nodeGroups[1]!.trigger('click')
     expect(wrapper.text()).toContain('-old.ts')
   })
+
+  it('renders Guided Basics CTA on uninitialized screen and plain-English tooltips on legend', async () => {
+    const wrapper = mount(GraphCanvas, {
+      props: {
+        layout: makeLayout([]),
+        initialized: false,
+      },
+    })
+
+    const basicsBtn = wrapper.findAll('button').find((b) => b.text().includes('Start Guided Basics'))
+    expect(basicsBtn).toBeDefined()
+    await basicsBtn!.trigger('click')
+    expect(wrapper.emitted('start-basics')).toEqual([[]])
+
+    const headLegend = wrapper.find('[data-legend="head"]')
+    expect(headLegend.attributes('title')).toContain('currently standing')
+  })
 })

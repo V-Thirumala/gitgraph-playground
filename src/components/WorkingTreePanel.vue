@@ -212,7 +212,11 @@ function createSampleFile() {
     <div class="grid grid-cols-2 gap-2 text-xs">
       <div class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#020617]/60">
         <div class="flex items-center justify-between mb-1">
-          <span class="font-medium text-slate-500 dark:text-slate-400">Working Directory</span>
+          <span
+            data-glossary="working-dir"
+            title="Your desk: files you are currently creating, editing, or deleting."
+            class="font-medium text-slate-500 dark:text-slate-400 cursor-help"
+          >Working Directory</span>
           <span v-if="dirtyFiles.length === 0" class="text-[10px] text-slate-400 dark:text-slate-500 italic">Clean</span>
         </div>
         <div v-if="dirtyFiles.length === 0 && trackedFiles.length === 0 && ignoredFiles.length === 0" class="text-slate-400 dark:text-slate-600 italic">
@@ -303,7 +307,11 @@ function createSampleFile() {
       </div>
 
       <div class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#020617]/60">
-        <div class="font-medium text-slate-500 dark:text-slate-400 mb-1">Staging Area</div>
+        <div
+          data-glossary="staging-area"
+          title="The box you pack: changes marked with git add to include in your next commit."
+          class="font-medium text-slate-500 dark:text-slate-400 mb-1 cursor-help"
+        >Staging Area</div>
         <div v-if="stagedFiles.length === 0" class="text-slate-400 dark:text-slate-600 italic">Empty</div>
         <div v-else class="flex flex-wrap gap-1">
           <span
