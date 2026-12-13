@@ -68,15 +68,22 @@ export function getHeadCommitId(state: RepoState): string {
 }
 
 export function syncWorkingTreeToCommit(next: RepoState, commitId: string): void {
-  const targetTree = commitId ? (next.commits[commitId]?.tree ?? {}) : {}
+  const targetCommit = commitId ? next.commits[commitId] : undefined
+  const targetTree = targetCommit?.tree ?? {}
+  const targetContents = targetCommit?.contents ?? {}
   for (const [file, status] of Object.entries(next.workingTree)) {
     if (status === 'clean' && !(file in targetTree)) {
       delete next.workingTree[file]
+      delete next.workingContents?.[file]
     }
   }
   for (const file of Object.keys(targetTree)) {
     if (!next.workingTree[file]) {
       next.workingTree[file] = 'clean'
+    }
+    if (next.workingTree[file] === 'clean' && file in targetContents) {
+      next.workingContents = next.workingContents ?? {}
+      next.workingContents[file] = targetContents[file]!
     }
   }
 }

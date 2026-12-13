@@ -26,6 +26,12 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
     const entry = next.stash.shift()!
     next.workingTree = { ...next.workingTree, ...entry.workingTree }
     next.stagingArea = { ...next.stagingArea, ...entry.stagingArea }
+    if (entry.workingContents) {
+      next.workingContents = { ...(next.workingContents ?? {}), ...entry.workingContents }
+    }
+    if (entry.stagedContents) {
+      next.stagedContents = { ...(next.stagedContents ?? {}), ...entry.stagedContents }
+    }
     return {
       ok: true,
       state: next,
@@ -51,19 +57,31 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
   const headId = getHeadCommitId(next)
   const branchName = next.head.type === 'branch' ? next.head.ref : 'detached'
   const stashedWorking: Record<string, 'untracked' | 'modified' | 'deleted'> = {}
+  const stashedWorkingContents: Record<string, string> = {}
+  const headContents = headId ? (next.commits[headId]?.contents ?? {}) : {}
   for (const [file, status] of dirtyEntries) {
     if (status !== 'clean') {
       stashedWorking[file] = status
+      if (next.workingContents?.[file] !== undefined) {
+        stashedWorkingContents[file] = next.workingContents[file]!
+      }
       if (status === 'modified' || status === 'deleted') {
         next.workingTree[file] = 'clean'
+        if (file in headContents) {
+          next.workingContents = next.workingContents ?? {}
+          next.workingContents[file] = headContents[file]!
+        }
       } else {
         delete next.workingTree[file]
+        delete next.workingContents?.[file]
       }
     }
   }
 
   const stashedStaging = { ...next.stagingArea }
+  const stashedStagedContents = { ...(next.stagedContents ?? {}) }
   next.stagingArea = {}
+  next.stagedContents = {}
 
   const id = `s${Date.now()}`
   const message = `WIP on ${branchName} (${headId})`
@@ -71,7 +89,9 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
     id,
     message,
     workingTree: stashedWorking,
+    ...(Object.keys(stashedWorkingContents).length > 0 ? { workingContents: stashedWorkingContents } : {}),
     stagingArea: stashedStaging,
+    ...(Object.keys(stashedStagedContents).length > 0 ? { stagedContents: stashedStagedContents } : {}),
   })
 
   return {

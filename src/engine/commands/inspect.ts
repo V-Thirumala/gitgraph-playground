@@ -204,13 +204,14 @@ export function handleDiff(state: RepoState, parsed: ParsedCommand): CommandResu
       }
     }
     const diff = diffTrees(headTree, stagedSnapshot)
+    const headContents = headId ? (state.commits[headId]?.contents ?? {}) : {}
     return {
       ok: true,
       state,
       explanation: diff.length
         ? `Found ${diff.length} staged file change${diff.length === 1 ? '' : 's'} compared to HEAD.`
         : 'No staged changes compared to HEAD.',
-      output: formatDiffEntries(diff),
+      output: formatDiffEntries(diff, headContents, state.stagedContents),
     }
   }
 

@@ -18,13 +18,18 @@ export function handleCommit(state: RepoState, parsed: ParsedCommand): CommandRe
   }
 
   if (parsed.flags.a) {
+    next.stagedContents = next.stagedContents ?? {}
     for (const [file, status] of Object.entries(next.workingTree)) {
       if (status === 'modified') {
         next.stagingArea[file] = 'modified'
         next.workingTree[file] = 'clean'
+        if (next.workingContents?.[file] !== undefined) {
+          next.stagedContents[file] = next.workingContents[file]!
+        }
       } else if (status === 'deleted') {
         next.stagingArea[file] = 'deleted'
         delete next.workingTree[file]
+        delete next.stagedContents[file]
       }
     }
   }
