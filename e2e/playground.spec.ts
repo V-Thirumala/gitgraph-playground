@@ -160,4 +160,38 @@ test.describe('GitGraph Playground Real-Browser E2E', () => {
     await runTerminal(page, 'git merge origin/main')
     await expect(page.getByText('bob-feature.ts (tracked)')).toBeVisible()
   })
+
+  test('interactive rebase modal reorders commits via drag-and-drop / up-down and replays in new order', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gitgraph-tour-seen', '1')
+    })
+    await page.goto('')
+
+    await runTerminal(page, 'git init')
+    await runTerminal(page, 'touch base.ts "base"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "base"')
+
+    await runTerminal(page, 'git switch -c feat')
+    await runTerminal(page, 'touch f1.ts "1"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "first feat"')
+    await runTerminal(page, 'touch f2.ts "2"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "second feat"')
+
+    await runTerminal(page, 'git rebase -i main')
+    await expect(page.getByText('Interactive Rebase onto')).toBeVisible()
+
+    // Drag second row (c3) onto first row (c2)
+    const rows = page.locator('[data-rebase-row]')
+    await rows.nth(1).dragTo(rows.nth(0))
+    await page.getByRole('button', { name: 'Apply Rebase' }).click()
+
+    await expect(page.getByRole('button', { name: 'Apply Rebase' })).not.toBeVisible()
+    // Replayed tip c5 should be "first feat" (since c3 was replayed before c2)
+    await expect(page.locator('svg.w-full')).toContainText('c5')
+    await runTerminal(page, 'git log --oneline -n 2')
+    await expect(page.getByText('c5 (HEAD -> feat) first feat')).toBeVisible()
+  })
 })

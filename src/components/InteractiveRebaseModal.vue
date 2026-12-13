@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { GitCommit, X } from 'lucide-vue-next'
+import { GitCommit, X, GripVertical, ArrowUp, ArrowDown } from 'lucide-vue-next'
 import type { InteractiveRebaseItem } from '../engine/commands/rebase'
 
 const props = defineProps<{
@@ -15,11 +15,47 @@ const emit = defineEmits<{
 }>()
 
 const draft = ref<InteractiveRebaseItem[]>([])
+const dragIndex = ref<number | null>(null)
+const dragOverIndex = ref<number | null>(null)
+
+function moveItem(fromIdx: number, toIdx: number) {
+  if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= draft.value.length || toIdx >= draft.value.length) {
+    return
+  }
+  const copy = [...draft.value]
+  const [moved] = copy.splice(fromIdx, 1)
+  if (!moved) return
+  copy.splice(toIdx, 0, moved)
+  draft.value = copy
+}
+
+function onDragStart(idx: number) {
+  dragIndex.value = idx
+}
+
+function onDragOver(idx: number) {
+  dragOverIndex.value = idx
+}
+
+function onDrop(idx: number) {
+  if (dragIndex.value !== null) {
+    moveItem(dragIndex.value, idx)
+  }
+  dragIndex.value = null
+  dragOverIndex.value = null
+}
+
+function onDragEnd() {
+  dragIndex.value = null
+  dragOverIndex.value = null
+}
 
 watch(
   () => props.items,
   (val) => {
     draft.value = val.map((item) => ({ ...item }))
+    dragIndex.value = null
+    dragOverIndex.value = null
   },
   { immediate: true },
 )
@@ -41,10 +77,24 @@ watch(
 
         <div class="p-5 space-y-2.5 max-h-[60vh] overflow-y-auto">
           <div
-            v-for="item in draft"
+            v-for="(item, idx) in draft"
             :key="item.id"
-            class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#020617]/50"
+            data-rebase-row
+            draggable="true"
+            class="flex items-center gap-2 p-2 rounded-lg border transition-colors bg-slate-50 dark:bg-[#020617]/50"
+            :class="
+              dragOverIndex === idx && dragIndex !== idx
+                ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/30'
+                : 'border-slate-200 dark:border-slate-800'
+            "
+            @dragstart="onDragStart(idx)"
+            @dragover.prevent="onDragOver(idx)"
+            @drop.prevent="onDrop(idx)"
+            @dragend="onDragEnd"
           >
+            <span class="cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-600 dark:hover:text-slate-300" title="Drag to reorder">
+              <GripVertical class="w-3.5 h-3.5" />
+            </span>
             <select
               v-model="item.action"
               class="px-2 py-1 text-xs font-mono rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100"
@@ -61,6 +111,26 @@ watch(
               type="text"
               class="flex-1 px-2 py-1 text-xs rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 disabled:opacity-40"
             />
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                :disabled="idx === 0"
+                :aria-label="`Move ${item.id} up`"
+                class="p-1 rounded cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400"
+                @click="moveItem(idx, idx - 1)"
+              >
+                <ArrowUp class="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                :disabled="idx === draft.length - 1"
+                :aria-label="`Move ${item.id} down`"
+                class="p-1 rounded cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400"
+                @click="moveItem(idx, idx + 1)"
+              >
+                <ArrowDown class="w-3 h-3" />
+              </button>
+            </div>
           </div>
         </div>
 
