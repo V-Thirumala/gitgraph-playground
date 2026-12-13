@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { ZoomIn, ZoomOut, Maximize2, GitBranch, GitCommit, X } from 'lucide-vue-next'
 import type { GraphLayout } from '../composables/useGraphLayout'
+import { diffTrees } from '../engine/commands/inspect'
 import type { CommitNode } from '../engine/types'
 
 const props = defineProps<{
@@ -20,6 +21,12 @@ const selectedCommitId = ref<string | null>(null)
 const selectedCommit = computed(() =>
   selectedCommitId.value && props.commits ? props.commits[selectedCommitId.value] ?? null : null,
 )
+const selectedCommitDiff = computed(() => {
+  if (!selectedCommit.value || !props.commits) return []
+  const parentId = selectedCommit.value.parentIds[0]
+  const parentTree = parentId ? (props.commits[parentId]?.tree ?? {}) : {}
+  return diffTrees(parentTree, selectedCommit.value.tree)
+})
 
 watch(
   () => props.repoUrl,
@@ -157,6 +164,18 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
         <div>
           <span class="font-semibold">Files:</span>
           <span class="font-mono ml-1">{{ Object.keys(selectedCommit.tree).length ? Object.keys(selectedCommit.tree).join(', ') : 'none' }}</span>
+        </div>
+        <div v-if="selectedCommitDiff.length">
+          <span class="font-semibold">Changes:</span>
+          <span class="font-mono ml-1 space-x-1.5">
+            <span
+              v-for="entry in selectedCommitDiff"
+              :key="entry.file"
+              :class="entry.status === 'added' ? 'text-emerald-600 dark:text-emerald-400' : entry.status === 'deleted' ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'"
+            >
+              {{ entry.status === 'added' ? '+' : entry.status === 'deleted' ? '-' : '~' }}{{ entry.file }}
+            </span>
+          </span>
         </div>
       </div>
       <div class="flex items-center gap-1.5 pt-1">
