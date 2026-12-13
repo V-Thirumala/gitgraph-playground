@@ -1,0 +1,48 @@
+// @vitest-environment happy-dom
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import WorkingTreePanel from '../WorkingTreePanel.vue'
+
+describe('WorkingTreePanel', () => {
+  it('shows tracked (clean) files in Working Directory alongside Clean status', () => {
+    const wrapper = mount(WorkingTreePanel, {
+      props: {
+        workingTree: { 'README.md': 'clean' },
+        stagingArea: {},
+      },
+    })
+
+    expect(wrapper.text()).toContain('Clean')
+    expect(wrapper.text()).toContain('README.md')
+    expect(wrapper.text()).toContain('tracked')
+  })
+
+  it('emits edit command when clicking a tracked (clean) file in Working Directory', async () => {
+    const wrapper = mount(WorkingTreePanel, {
+      props: {
+        workingTree: { 'README.md': 'clean' },
+        stagingArea: {},
+      },
+    })
+
+    const fileBtn = wrapper.findAll('button').find((b) => b.text().includes('README.md'))
+    expect(fileBtn).toBeDefined()
+    await fileBtn!.trigger('click')
+    expect(wrapper.emitted('run')).toEqual([['edit README.md']])
+  })
+
+  it('shows dirty files and Stage All button when untracked or modified files exist', async () => {
+    const wrapper = mount(WorkingTreePanel, {
+      props: {
+        workingTree: { 'README.md': 'clean', 'app.ts': 'untracked' },
+        stagingArea: {},
+      },
+    })
+
+    expect(wrapper.text()).toContain('app.ts (untracked)')
+    const stageBtn = wrapper.findAll('button').find((b) => b.text().includes('Stage All'))
+    expect(stageBtn).toBeDefined()
+    await stageBtn!.trigger('click')
+    expect(wrapper.emitted('run')).toEqual([['git add .']])
+  })
+})

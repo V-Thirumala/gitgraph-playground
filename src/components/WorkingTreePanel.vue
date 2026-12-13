@@ -16,6 +16,9 @@ const emit = defineEmits<{
 const dirtyFiles = computed(() =>
   Object.entries(props.workingTree).filter(([, status]) => status !== 'clean'),
 )
+const trackedFiles = computed(() =>
+  Object.entries(props.workingTree).filter(([, status]) => status === 'clean'),
+)
 const stagedFiles = computed(() => Object.entries(props.stagingArea))
 
 function createSampleFile() {
@@ -63,8 +66,13 @@ function createSampleFile() {
 
     <div class="grid grid-cols-2 gap-2 text-xs">
       <div class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#020617]/60">
-        <div class="font-medium text-slate-500 dark:text-slate-400 mb-1">Working Directory</div>
-        <div v-if="dirtyFiles.length === 0" class="text-slate-400 dark:text-slate-600 italic">Clean</div>
+        <div class="flex items-center justify-between mb-1">
+          <span class="font-medium text-slate-500 dark:text-slate-400">Working Directory</span>
+          <span v-if="dirtyFiles.length === 0" class="text-[10px] text-slate-400 dark:text-slate-500 italic">Clean</span>
+        </div>
+        <div v-if="dirtyFiles.length === 0 && trackedFiles.length === 0" class="text-slate-400 dark:text-slate-600 italic">
+          Empty
+        </div>
         <div v-else class="flex flex-wrap gap-1">
           <span
             v-for="[file, status] in dirtyFiles"
@@ -73,6 +81,16 @@ function createSampleFile() {
           >
             {{ file }} ({{ status }})
           </span>
+          <button
+            v-for="[file] in trackedFiles"
+            :key="file"
+            type="button"
+            :title="`Click to edit ${file}`"
+            class="px-1.5 py-0.5 rounded font-mono text-[11px] cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors"
+            @click="emit('run', `edit ${file}`)"
+          >
+            {{ file }} (tracked)
+          </button>
         </div>
       </div>
 
