@@ -1,6 +1,7 @@
 import { cloneState } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 import { applyMergeOrConflict } from './merge'
+import { handleRebase } from './rebase'
 
 function isAncestor(state: RepoState, ancestorId: string, descendantId: string): boolean {
   const visited = new Set<string>()
@@ -69,7 +70,7 @@ export function handleFetch(state: RepoState): CommandResult {
   }
 }
 
-export function handlePull(state: RepoState): CommandResult {
+export function handlePull(state: RepoState, parsed?: ParsedCommand): CommandResult {
   if (state.head.type !== 'branch') {
     return {
       ok: false,
@@ -84,7 +85,15 @@ export function handlePull(state: RepoState): CommandResult {
   const remoteTip = fetched.trackingBranches[`origin/${branch}`]
   const localTip = fetched.branches[branch]
 
-  if (!remoteTip || remoteTip === localTip || (localTip && isAncestor(fetched, remoteTip, localTip))) {
+  if (!remoteTip) {
+    return {
+      ok: true,
+      state: fetched,
+      explanation: `No remote branch origin/${branch} found yet. Run "git push" to publish "${branch}".`,
+    }
+  }
+
+  if (remoteTip === localTip || (localTip && isAncestor(fetched, remoteTip, localTip))) {
     return {
       ok: true,
       state: fetched,
@@ -93,16 +102,22 @@ export function handlePull(state: RepoState): CommandResult {
   }
 
   const next = cloneState(fetched)
-  if (localTip && isAncestor(next, localTip, remoteTip)) {
+  if (!localTip || isAncestor(next, localTip, remoteTip)) {
     next.branches[branch] = remoteTip
     return {
       ok: true,
       state: next,
-      explanation: `Pulled origin/${branch}: fast-forwarded "${branch}" to ${remoteTip}.`,
+      explanation: !localTip
+        ? `Pulled origin/${branch}: initialized "${branch}" at ${remoteTip}.`
+        : `Pulled origin/${branch}: fast-forwarded "${branch}" to ${remoteTip}.`,
     }
   }
 
-  return applyMergeOrConflict(next, localTip ?? '', remoteTip, `origin/${branch}`, 'git pull')
+  if (parsed?.flags.rebase) {
+    return handleRebase(next, { program: 'git', command: 'rebase', args: [`origin/${branch}`], flags: {} })
+  }
+
+  return applyMergeOrConflict(next, localTip, remoteTip, `origin/${branch}`, 'git pull')
 }
 
 export function simulateTeammatePush(state: RepoState): CommandResult {

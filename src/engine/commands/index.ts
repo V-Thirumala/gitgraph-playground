@@ -68,7 +68,7 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
     case 'fetch':
       return handleFetch(state)
     case 'pull':
-      return handlePull(state)
+      return handlePull(state, parsed)
     case 'stash':
       return handleStash(state, parsed)
     default:
