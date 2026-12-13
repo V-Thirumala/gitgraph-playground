@@ -40,4 +40,18 @@ describe('Remote & Multi-User Simulation', () => {
     const pushOk = executeCommand(pullRes.state, 'git push')
     expect(pushOk.ok).toBe(true)
   })
+
+  it('supports git push origin <branch> and git push origin', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'git commit -m "c2"').state
+
+    const pushWithRemoteAndBranch = executeCommand(state, 'git push origin main')
+    expect(pushWithRemoteAndBranch.ok).toBe(true)
+    expect(pushWithRemoteAndBranch.state.remoteBranches['main']).toBe('c2')
+
+    state = executeCommand(pushWithRemoteAndBranch.state, 'git commit -m "c3"').state
+    const pushWithRemoteOnly = executeCommand(state, 'git push origin')
+    expect(pushWithRemoteOnly.ok).toBe(true)
+    expect(pushWithRemoteOnly.state.remoteBranches['main']).toBe('c3')
+  })
 })

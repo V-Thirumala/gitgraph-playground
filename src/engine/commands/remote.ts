@@ -27,7 +27,12 @@ export function handlePush(state: RepoState, parsed: ParsedCommand): CommandResu
     }
   }
 
-  const branch = parsed.args[0] ?? state.head.ref
+  const branch =
+    parsed.args.length >= 2
+      ? parsed.args[1]!
+      : parsed.args[0] && parsed.args[0] !== 'origin'
+        ? parsed.args[0]
+        : state.head.ref
   const localTip = state.branches[branch]
   if (!localTip) {
     return { ok: false, state, explanation: `Branch "${branch}" not found.`, error: `src refspec ${branch} does not match any` }
