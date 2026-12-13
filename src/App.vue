@@ -9,6 +9,7 @@ import InteractiveRebaseModal from './components/InteractiveRebaseModal.vue'
 import LevelSelector from './components/LevelSelector.vue'
 import SpotlightTour, { type TourStep } from './components/SpotlightTour.vue'
 import TerminalPanel from './components/TerminalPanel.vue'
+import VisualLearnerBar from './components/VisualLearnerBar.vue'
 import WorkingTreePanel from './components/WorkingTreePanel.vue'
 import { useGitPlayground } from './composables/useGitPlayground'
 import { useGraphLayout } from './composables/useGraphLayout'
@@ -279,6 +280,17 @@ function dismissError() {
             </template>
           </div>
         </div>
+        <VisualLearnerBar
+          v-if="currentLevelId !== 'free-play'"
+          :level-id="currentLevelId"
+          :steps="currentLevel.steps"
+          :initialized="state.initialized"
+          :has-dirty-files="Object.values(state.workingTree).some((s) => s !== 'clean')"
+          :has-staged-files="Object.keys(state.stagingArea).length > 0"
+          :has-commits="state.commitOrder.length > 0"
+          :goal-reached="levelGoalReached"
+          @run="run"
+        />
         <div data-tour="graph" class="flex flex-1 min-h-0">
           <GraphCanvas
             :layout="layout"

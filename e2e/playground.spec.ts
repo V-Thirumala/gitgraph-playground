@@ -212,4 +212,22 @@ test.describe('GitGraph Playground Real-Browser E2E', () => {
     await expect(page.getByText('Level Complete!')).toBeVisible()
     await expect(page.locator('svg.w-full')).toContainText('c1')
   })
+
+  test('pure beginner completes Level 0 via VisualLearnerBar Do This Step without Hints or CLI', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gitgraph-tour-seen', '1')
+    })
+    await page.goto('')
+
+    await page.getByRole('button', { name: /Start Guided Basics/i }).click()
+    await expect(page.getByText('1. Start tracking this folder')).toBeVisible()
+    await expect(page.getByText('Runs: git init')).toBeVisible()
+
+    for (let i = 0; i < 4; i++) {
+      await page.getByRole('button', { name: 'Do This Step' }).click()
+    }
+
+    await expect(page.getByText('Level Complete!')).toBeVisible()
+    await expect(page.locator('svg.w-full')).toContainText('c1')
+  })
 })

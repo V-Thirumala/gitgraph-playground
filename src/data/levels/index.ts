@@ -20,6 +20,28 @@ export const LEVELS: LevelDefinition[] = [
     description: 'Every Git project starts with git init and your first commit.',
     goalDescription: 'Initialize the repository with "git init" and create your first commit (c1).',
     hints: ['git init', 'touch README.md', 'git add .', 'git commit -m "initial commit"'],
+    steps: [
+      {
+        label: '1. Start tracking this folder',
+        why: 'Turns an ordinary folder into a Git-tracked project.',
+        command: 'git init',
+      },
+      {
+        label: '2. Create your first file',
+        why: 'Adds README.md onto your desk so there is something to save.',
+        command: 'touch README.md',
+      },
+      {
+        label: '3. Pack file into the save box',
+        why: 'Marks README.md as ready for your next checkpoint.',
+        command: 'git add .',
+      },
+      {
+        label: '4. Save your first checkpoint',
+        why: 'Records snapshot c1 in history so you can always return to it.',
+        command: 'git commit -m "initial commit"',
+      },
+    ],
     initialState: () => createEmptyState(),
     checkGoal: (state) => state.initialized && Boolean(state.commits['c1']),
   },
@@ -30,6 +52,28 @@ export const LEVELS: LevelDefinition[] = [
     description: 'Branches let you work on features without touching main.',
     goalDescription: 'Create a branch named "feat", switch to it, and make 1 new commit.',
     hints: ['git switch -c feat', 'touch feat.ts', 'git add .', 'git commit -m "add feature"'],
+    steps: [
+      {
+        label: '1. Create a safe experiment timeline',
+        why: 'Branches let you try new ideas without touching your working main app.',
+        command: 'git switch -c feat',
+      },
+      {
+        label: '2. Add a new feature file',
+        why: 'Creates feat.ts on your desk inside the experiment.',
+        command: 'touch feat.ts',
+      },
+      {
+        label: '3. Pack your changes',
+        why: 'Places feat.ts into the save box.',
+        command: 'git add .',
+      },
+      {
+        label: '4. Save experiment checkpoint',
+        why: 'Commits your feature work on the feat timeline.',
+        command: 'git commit -m "add feature"',
+      },
+    ],
     initialState: () => createInitialState(),
     checkGoal: (state) => {
       const featTip = state.branches['feat']
@@ -44,6 +88,18 @@ export const LEVELS: LevelDefinition[] = [
     description: 'Combine diverged branches with a merge commit.',
     goalDescription: 'Merge "feat" into "main" so main has a merge commit with 2 parents.',
     hints: ['git switch main', 'git merge feat'],
+    steps: [
+      {
+        label: '1. Switch back to the main timeline',
+        why: 'Merging pulls changes into whichever timeline you are standing on.',
+        command: 'git switch main',
+      },
+      {
+        label: '2. Combine the experiment into main',
+        why: 'Creates a single checkpoint tying both timelines together.',
+        command: 'git merge feat',
+      },
+    ],
     initialState: () => {
       let s = createInitialState()
       s = executeCommand(s, 'git switch -c feat').state
