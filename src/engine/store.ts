@@ -1,0 +1,118 @@
+import type { CommitNode, RepoState } from './types'
+
+export function createEmptyState(): RepoState {
+  return {
+    initialized: false,
+    commits: {},
+    commitOrder: [],
+    branches: {},
+    head: { type: 'branch', ref: 'main' },
+    workingTree: {},
+    stagingArea: {},
+    reflog: [],
+    nextCommitNum: 1,
+  }
+}
+
+export function createInitialState(): RepoState {
+  return {
+    initialized: true,
+    commits: {
+      c1: {
+        id: 'c1',
+        message: 'Initial commit',
+        parentIds: [],
+        timestamp: 1,
+        tree: { 'README.md': 'clean' },
+      },
+    },
+    commitOrder: ['c1'],
+    branches: {
+      main: 'c1',
+    },
+    head: { type: 'branch', ref: 'main' },
+    workingTree: { 'README.md': 'clean' },
+    stagingArea: {},
+    reflog: [
+      {
+        id: 'r1',
+        headBefore: 'none',
+        headAfter: 'c1',
+        command: 'git init',
+        description: 'Initialized repository with commit c1 on main',
+      },
+    ],
+    nextCommitNum: 2,
+  }
+}
+
+export function cloneState(state: RepoState): RepoState {
+  return JSON.parse(JSON.stringify(state)) as RepoState
+}
+
+export function getHeadCommitId(state: RepoState): string {
+  if (state.head.type === 'detached') {
+    return state.head.commitId
+  }
+  return state.branches[state.head.ref] ?? ''
+}
+
+export function resolveRef(state: RepoState, ref: string): string | null {
+  if (!ref) return null
+
+  let base = ref
+  let stepsBack = 0
+
+  const tildeMatch = ref.match(/^(.+?)~(\d+)$/)
+  if (tildeMatch) {
+    base = tildeMatch[1] ?? ''
+    stepsBack = Number.parseInt(tildeMatch[2] ?? '0', 10)
+  } else if (ref.endsWith('^')) {
+    let cur = ref
+    while (cur.endsWith('^')) {
+      stepsBack += 1
+      cur = cur.slice(0, -1)
+    }
+    base = cur
+  }
+
+  let commitId: string | null = null
+  if (base === 'HEAD') {
+    commitId = getHeadCommitId(state)
+  } else if (state.branches[base]) {
+    commitId = state.branches[base]
+  } else if (state.commits[base]) {
+    commitId = base
+  }
+
+  if (!commitId) return null
+
+  for (let i = 0; i < stepsBack; i++) {
+    const commit: CommitNode | undefined = state.commits[commitId]
+    if (!commit || commit.parentIds.length === 0) return null
+    commitId = commit.parentIds[0] ?? null
+    if (!commitId) return null
+  }
+
+  return commitId
+}
+
+export function getReachableCommitIds(state: RepoState): Set<string> {
+  const reachable = new Set<string>()
+  const queue: string[] = [...Object.values(state.branches), getHeadCommitId(state)].filter(Boolean)
+
+  while (queue.length > 0) {
+    const id = queue.shift()!
+    if (reachable.has(id)) continue
+    const commit = state.commits[id]
+    if (!commit) continue
+    reachable.add(id)
+    for (const parentId of commit.parentIds) {
+      if (!reachable.has(parentId)) {
+        queue.push(parentId)
+      }
+    }
+  }
+
+  return reachable
+}

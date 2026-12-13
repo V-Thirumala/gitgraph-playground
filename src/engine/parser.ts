@@ -1,0 +1,89 @@
+import type { ParsedCommand } from './types'
+
+function tokenize(input: string): string[] {
+  const tokens: string[] = []
+  let current = ''
+  let quote: '"' | "'" | null = null
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i]!
+    if (quote) {
+      if (ch === quote) {
+        quote = null
+      } else {
+        current += ch
+      }
+    } else if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (/\s/.test(ch)) {
+      if (current.length > 0) {
+        tokens.push(current)
+        current = ''
+      }
+    } else {
+      current += ch
+    }
+  }
+
+  if (current.length > 0) {
+    tokens.push(current)
+  }
+  return tokens
+}
+
+export function parseCommand(raw: string): ParsedCommand | null {
+  const tokens = tokenize(raw.trim())
+  if (tokens.length === 0) return null
+
+  const first = tokens[0]!
+  if (first === 'touch' || first === 'edit') {
+    return {
+      program: first,
+      command: first,
+      args: tokens.slice(1),
+      flags: {},
+    }
+  }
+
+  if (first === 'undo' || first === 'redo' || first === 'reset-playground' || first === 'clear') {
+    return {
+      program: 'playground',
+      command: first,
+      args: tokens.slice(1),
+      flags: {},
+    }
+  }
+
+  if (first !== 'git') {
+    return null
+  }
+
+  const command = tokens[1] ?? ''
+  const args: string[] = []
+  const flags: Record<string, string | boolean> = {}
+
+  for (let i = 2; i < tokens.length; i++) {
+    const tok = tokens[i]!
+    if (tok.startsWith('--')) {
+      const key = tok.slice(2)
+      flags[key] = true
+    } else if (tok.startsWith('-') && tok.length > 1) {
+      const key = tok.slice(1)
+      if (key === 'm' && i + 1 < tokens.length) {
+        flags[key] = tokens[i + 1]!
+        i += 1
+      } else {
+        flags[key] = true
+      }
+    } else {
+      args.push(tok)
+    }
+  }
+
+  return {
+    program: 'git',
+    command,
+    args,
+    flags,
+  }
+}

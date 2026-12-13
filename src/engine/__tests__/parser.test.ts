@@ -1,0 +1,44 @@
+import { describe, it, expect } from 'vitest'
+import { parseCommand } from '../parser'
+
+describe('Command Parser', () => {
+  it('parses git commit -m "init feature"', () => {
+    const parsed = parseCommand('git commit -m "init feature"')
+    expect(parsed).toEqual({
+      program: 'git',
+      command: 'commit',
+      args: [],
+      flags: { m: 'init feature' },
+    })
+  })
+
+  it('parses git switch -c feature/login', () => {
+    const parsed = parseCommand('git switch -c feature/login')
+    expect(parsed).toEqual({
+      program: 'git',
+      command: 'switch',
+      args: ['feature/login'],
+      flags: { c: true },
+    })
+  })
+
+  it('parses git reset --hard HEAD~1', () => {
+    const parsed = parseCommand('git reset --hard HEAD~1')
+    expect(parsed).toEqual({
+      program: 'git',
+      command: 'reset',
+      args: ['HEAD~1'],
+      flags: { hard: true },
+    })
+  })
+
+  it('parses touch app.ts', () => {
+    const parsed = parseCommand('touch app.ts')
+    expect(parsed).toEqual({
+      program: 'touch',
+      command: 'touch',
+      args: ['app.ts'],
+      flags: {},
+    })
+  })
+})

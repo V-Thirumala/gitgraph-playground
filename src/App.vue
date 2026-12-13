@@ -1,0 +1,123 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { GitBranch, Undo2, Redo2, RotateCcw, Sun, Moon, BookOpen } from 'lucide-vue-next'
+import CheatsheetModal from './components/CheatsheetModal.vue'
+import ExplanationBar from './components/ExplanationBar.vue'
+import GraphCanvas from './components/GraphCanvas.vue'
+import TerminalPanel from './components/TerminalPanel.vue'
+import WorkingTreePanel from './components/WorkingTreePanel.vue'
+import { useGitPlayground } from './composables/useGitPlayground'
+import { useGraphLayout } from './composables/useGraphLayout'
+import { useTheme } from './composables/useTheme'
+
+const { theme, toggleTheme } = useTheme()
+const {
+  state,
+  canUndo,
+  canRedo,
+  lastExplanation,
+  lastCommandOk,
+  terminalLog,
+  run,
+  undo,
+  redo,
+  resetPlayground,
+} = useGitPlayground()
+
+const layout = useGraphLayout(state)
+const cheatsheetOpen = ref(false)
+
+function handleSelectCommit(commitId: string) {
+  run(`git checkout ${commitId}`)
+}
+</script>
+
+<template>
+  <div class="flex flex-col h-screen w-screen overflow-hidden bg-slate-50 dark:bg-[#020617] text-slate-900 dark:text-slate-50">
+    <!-- Top Bar -->
+    <header class="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1223]">
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 font-semibold text-sm tracking-tight">
+          <GitBranch class="w-4 h-4 text-emerald-500" />
+          <span>GitGraph Playground</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md cursor-pointer bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors mr-1"
+          @click="cheatsheetOpen = true"
+        >
+          <BookOpen class="w-3.5 h-3.5 text-emerald-500" />
+          <span class="hidden sm:inline">Cheatsheet</span>
+        </button>
+        <button
+          type="button"
+          :disabled="!canUndo"
+          aria-label="Undo"
+          class="p-1.5 rounded cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
+          @click="undo"
+        >
+          <Undo2 class="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          :disabled="!canRedo"
+          aria-label="Redo"
+          class="p-1.5 rounded cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
+          @click="redo"
+        >
+          <Redo2 class="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          aria-label="Reset playground"
+          class="p-1.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
+          @click="resetPlayground()"
+        >
+          <RotateCcw class="w-4 h-4" />
+        </button>
+        <div class="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-1" />
+        <button
+          type="button"
+          :aria-label="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+          class="p-1.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
+          @click="toggleTheme"
+        >
+          <Sun v-if="theme === 'dark'" class="w-4 h-4 text-amber-400" />
+          <Moon v-else class="w-4 h-4 text-slate-700" />
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Zone Workspace -->
+    <main class="flex flex-1 min-h-0 flex-col lg:flex-row">
+      <!-- Left: Graph + Explanation -->
+      <section class="flex flex-col flex-1 min-w-0 min-h-0 lg:w-[65%] border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800">
+        <ExplanationBar
+          :explanation="lastExplanation"
+          :ok="lastCommandOk"
+          :is-detached="state.head.type === 'detached'"
+        />
+        <GraphCanvas :layout="layout" :initialized="state.initialized" @select-commit="handleSelectCommit" @run="run" />
+      </section>
+
+      <!-- Right: Working Tree + Terminal -->
+      <aside class="flex flex-col w-full lg:w-[35%] h-80 lg:h-auto min-h-0">
+        <WorkingTreePanel
+          :working-tree="state.workingTree"
+          :staging-area="state.stagingArea"
+          @run="run"
+        />
+        <TerminalPanel :entries="terminalLog" @run="run" />
+      </aside>
+    </main>
+
+    <CheatsheetModal
+      :open="cheatsheetOpen"
+      @close="cheatsheetOpen = false"
+      @run="run"
+    />
+  </div>
+</template>

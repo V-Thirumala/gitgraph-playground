@@ -1,0 +1,49 @@
+export type FileStatus = 'untracked' | 'modified' | 'clean'
+
+export interface CommitNode {
+  id: string
+  message: string
+  parentIds: string[]
+  timestamp: number
+  tree: Record<string, string>
+  copiedFromId?: string
+}
+
+export type HeadState =
+  | { type: 'branch'; ref: string }
+  | { type: 'detached'; commitId: string }
+
+export interface ReflogEntry {
+  id: string
+  headBefore: string
+  headAfter: string
+  command: string
+  description: string
+}
+
+export interface RepoState {
+  initialized: boolean
+  commits: Record<string, CommitNode>
+  commitOrder: string[]
+  branches: Record<string, string>
+  head: HeadState
+  workingTree: Record<string, FileStatus>
+  stagingArea: Record<string, string>
+  reflog: ReflogEntry[]
+  nextCommitNum: number
+}
+
+export interface CommandResult {
+  ok: boolean
+  state: RepoState
+  explanation: string
+  output?: string
+  error?: string
+}
+
+export interface ParsedCommand {
+  program: 'git' | 'touch' | 'edit' | 'playground'
+  command: string
+  args: string[]
+  flags: Record<string, string | boolean>
+}

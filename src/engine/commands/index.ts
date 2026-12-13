@@ -1,0 +1,72 @@
+import { parseCommand } from '../parser'
+import type { CommandResult, RepoState } from '../types'
+import { handleBranch, handleSwitch } from './branch'
+import { handleCherryPick, handleRevert } from './cherryPick'
+import { handleCommit } from './commit'
+import { handleInit } from './init'
+import { handleMerge } from './merge'
+import { handleRebase } from './rebase'
+import { handleReflog } from './reflog'
+import { handleReset } from './reset'
+import { handleAdd, handleEdit, handleStatus, handleTouch } from './workingTree'
+
+export function executeCommand(state: RepoState, rawInput: string): CommandResult {
+  const parsed = parseCommand(rawInput)
+  if (!parsed) {
+    return {
+      ok: false,
+      state,
+      explanation: `Unrecognized command "${rawInput.trim()}". Try "git commit", "git switch -c feat", or "touch app.ts".`,
+      error: `command not found: ${rawInput.trim()}`,
+    }
+  }
+
+  if (parsed.program === 'touch') return handleTouch(state, parsed)
+  if (parsed.program === 'edit') return handleEdit(state, parsed)
+
+  if (parsed.command === 'init') {
+    return handleInit(state)
+  }
+
+  if (!state.initialized) {
+    return {
+      ok: false,
+      state,
+      explanation: 'Not a git repository yet. Run "git init" first!',
+      error: 'fatal: not a git repository (or any of the parent directories): .git',
+    }
+  }
+
+  switch (parsed.command) {
+    case 'add':
+      return handleAdd(state, parsed)
+    case 'status':
+      return handleStatus(state)
+    case 'commit':
+      return handleCommit(state, parsed)
+    case 'branch':
+      return handleBranch(state, parsed)
+    case 'switch':
+    case 'checkout':
+      return handleSwitch(state, parsed)
+    case 'merge':
+      return handleMerge(state, parsed)
+    case 'rebase':
+      return handleRebase(state, parsed)
+    case 'cherry-pick':
+      return handleCherryPick(state, parsed)
+    case 'revert':
+      return handleRevert(state, parsed)
+    case 'reset':
+      return handleReset(state, parsed)
+    case 'reflog':
+      return handleReflog(state)
+    default:
+      return {
+        ok: false,
+        state,
+        explanation: `Unsupported git command "git ${parsed.command}".`,
+        error: `git: '${parsed.command}' is not supported in this playground yet.`,
+      }
+  }
+}

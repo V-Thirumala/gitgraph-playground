@@ -1,0 +1,208 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ZoomIn, ZoomOut, Maximize2, GitBranch, GitCommit } from 'lucide-vue-next'
+import type { GraphLayout } from '../composables/useGraphLayout'
+
+const props = defineProps<{
+  layout: GraphLayout
+  initialized: boolean
+}>()
+
+const emit = defineEmits<{
+  (e: 'selectCommit', commitId: string): void
+  (e: 'run', command: string): void
+}>()
+
+const zoom = ref(1)
+const LANE_COLORS = ['#22C55E', '#38BDF8', '#A78BFA', '#F59E0B', '#EC4899']
+
+function laneColor(lane: number): string {
+  return LANE_COLORS[lane % LANE_COLORS.length]!
+}
+
+const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}`)
+</script>
+
+<template>
+  <div class="relative flex-1 overflow-auto bg-slate-100 dark:bg-[#020617] bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:20px_20px]">
+    <!-- Zoom Controls -->
+    <div class="absolute top-3 right-3 z-10 flex items-center gap-1 p-1 rounded-lg bg-white/90 dark:bg-[#0E1223]/90 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <button
+        type="button"
+        aria-label="Zoom out"
+        class="p-1.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+        @click="zoom = Math.max(0.6, +(zoom - 0.1).toFixed(1))"
+      >
+        <ZoomOut class="w-4 h-4" />
+      </button>
+      <span class="px-1.5 text-xs font-mono text-slate-500 dark:text-slate-400">{{ Math.round(zoom * 100) }}%</span>
+      <button
+        type="button"
+        aria-label="Zoom in"
+        class="p-1.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+        @click="zoom = Math.min(1.6, +(zoom + 0.1).toFixed(1))"
+      >
+        <ZoomIn class="w-4 h-4" />
+      </button>
+      <button
+        type="button"
+        aria-label="Reset zoom"
+        class="p-1.5 rounded cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+        @click="zoom = 1"
+      >
+        <Maximize2 class="w-4 h-4" />
+      </button>
+    </div>
+
+    <!-- Empty State Overlay -->
+    <div
+      v-if="layout.nodes.length === 0"
+      class="absolute inset-0 z-10 flex items-center justify-center p-6 pointer-events-none"
+    >
+      <div class="pointer-events-auto max-w-sm w-full p-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0E1223]/95 shadow-lg text-center space-y-3">
+        <div class="mx-auto w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center">
+          <GitBranch v-if="!initialized" class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+          <GitCommit v-else class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+        </div>
+        <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">
+          {{ initialized ? 'Repository Initialized (main)' : 'Start From Scratch' }}
+        </h2>
+        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          {{
+            initialized
+              ? 'Your empty repo is ready on branch main. Make your first commit to see c1 appear on the graph.'
+              : 'No Git repository exists yet. Initialize one to create HEAD and the main branch.'
+          }}
+        </p>
+        <button
+          v-if="!initialized"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+          @click="emit('run', 'git init')"
+        >
+          Initialize Repository (git init)
+        </button>
+        <button
+          v-else
+          type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+          @click="emit('run', 'git commit -m &quot;Initial commit&quot;')"
+        >
+          Make First Commit (git commit)
+        </button>
+      </div>
+    </div>
+
+    <!-- Graph Legend -->
+    <div class="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-3 px-3 py-1.5 rounded-lg bg-white/90 dark:bg-[#0E1223]/90 border border-slate-200 dark:border-slate-800 shadow-sm text-[11px] text-slate-600 dark:text-slate-300">
+      <div class="flex items-center gap-1.5">
+        <span class="w-3 h-3 rounded-full border-2 border-dashed border-amber-500 inline-block" />
+        <span>HEAD (You are here)</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" />
+        <span>main</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-sm bg-sky-400 inline-block" />
+        <span>Branch</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-slate-400 opacity-35 inline-block" />
+        <span>Orphaned (in reflog)</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-4 border-t-2 border-dashed border-amber-500 inline-block" />
+        <span>Copied (rebase/cherry-pick)</span>
+      </div>
+    </div>
+
+    <svg
+      :viewBox="viewBox"
+      :style="{ transform: `scale(${zoom})`, transformOrigin: 'center top' }"
+      class="w-full h-full transition-transform duration-150"
+    >
+      <!-- Edges -->
+      <g>
+        <path
+          v-for="edge in layout.edges"
+          :key="edge.id"
+          :d="edge.d"
+          fill="none"
+          :stroke="edge.isCopyLink ? '#F59E0B' : edge.isReachable ? '#64748B' : '#475569'"
+          :stroke-width="edge.isCopyLink ? 1.75 : 2.5"
+          :stroke-dasharray="edge.isCopyLink || !edge.isReachable ? '5 4' : undefined"
+          :opacity="edge.isReachable ? 0.9 : 0.3"
+          class="transition-all duration-300"
+        />
+      </g>
+
+      <!-- Commit Nodes -->
+      <g
+        v-for="node in layout.nodes"
+        :key="node.id"
+        :transform="`translate(${node.x}, ${node.y})`"
+        :opacity="node.isReachable ? 1 : 0.35"
+        class="cursor-pointer transition-all duration-300"
+        @click="emit('selectCommit', node.id)"
+      >
+        <circle
+          v-if="node.isHead"
+          r="28"
+          fill="none"
+          stroke="#F59E0B"
+          stroke-width="2.5"
+          stroke-dasharray="5 3"
+        />
+        <circle
+          r="21"
+          :fill="laneColor(node.lane)"
+          class="stroke-white dark:stroke-[#020617]"
+          stroke-width="3"
+        />
+        <text
+          text-anchor="middle"
+          dy="0.35em"
+          class="font-mono text-xs font-bold fill-slate-950 select-none"
+        >
+          {{ node.id }}
+        </text>
+
+        <!-- Commit message -->
+        <text
+          x="32"
+          dy="0.35em"
+          class="text-sm font-medium fill-slate-700 dark:fill-slate-200 select-none"
+        >
+          {{ node.message.length > 28 ? node.message.slice(0, 28) + '…' : node.message }}
+        </text>
+
+        <!-- Branch Pills & HEAD -->
+        <g v-for="(branch, idx) in node.branches" :key="branch" :transform="`translate(${-78}, ${-idx * 24})`">
+          <rect
+            x="-42"
+            y="-10"
+            width="84"
+            height="20"
+            rx="6"
+            :fill="branch === 'main' ? '#22C55E' : '#38BDF8'"
+          />
+          <text
+            text-anchor="middle"
+            dy="0.32em"
+            class="font-mono text-[11px] font-bold fill-slate-950 select-none"
+          >
+            {{ branch }}
+          </text>
+        </g>
+
+        <g v-if="node.isHead" :transform="`translate(${-78}, ${-node.branches.length * 24})`">
+          <rect x="-28" y="-10" width="56" height="20" rx="6" fill="#F59E0B" />
+          <text text-anchor="middle" dy="0.32em" class="font-mono text-[11px] font-bold fill-slate-950 select-none">
+            HEAD
+          </text>
+        </g>
+      </g>
+    </svg>
+  </div>
+</template>
