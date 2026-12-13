@@ -1,0 +1,118 @@
+import { test, expect, type Page } from '@playwright/test'
+
+async function runTerminal(page: Page, command: string) {
+  const input = page.getByLabel('Git command input')
+  await input.fill(command)
+  await input.press('Enter')
+}
+
+test.describe('GitGraph Playground Real-Browser E2E', () => {
+  test('first-visit tour, init -> commit flow, and localStorage persistence across reload', async ({ page }) => {
+    await page.goto('')
+
+    // SpotlightTour opens on first visit
+    await expect(page.getByText('Live Commit Graph')).toBeVisible()
+    await page.getByRole('button', { name: 'Skip tour' }).click()
+    await expect(page.getByText('Start From Scratch')).toBeVisible()
+
+    // Guided empty-state flow
+    await page.getByRole('button', { name: /Initialize Repository/i }).click()
+    await expect(page.getByText('Repository Initialized (main)')).toBeVisible()
+
+    await runTerminal(page, 'touch app.ts "const x = 1"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "initial app"')
+    await expect(page.locator('svg.w-full')).toContainText('c1')
+
+    // Reload browser and confirm state & tour-seen survive
+    await page.reload()
+    await expect(page.getByText('Live Commit Graph')).not.toBeVisible()
+    await expect(page.locator('svg.w-full')).toContainText('c1')
+    await expect(page.getByText('app.ts (tracked)')).toBeVisible()
+  })
+
+  test('inline file editor -> line-level git diff -> guided challenge completion', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gitgraph-tour-seen', '1')
+    })
+    await page.goto('')
+
+    await runTerminal(page, 'git init')
+    await runTerminal(page, 'touch code.ts "v1"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "v1"')
+
+    // Edit via inline file editor in WorkingTreePanel
+    await page.getByRole('button', { name: 'Edit code.ts content' }).click()
+    const editor = page.getByLabel('File content editor')
+    await expect(editor).toHaveValue('v1')
+    await editor.fill('v2')
+    await page.getByRole('button', { name: 'Save' }).click()
+
+    await runTerminal(page, 'git diff')
+    await expect(page.getByText('- v1')).toBeVisible()
+    await expect(page.getByText('+ v2')).toBeVisible()
+
+    // Switch to a guided challenge, verify Hints & Level Complete
+    await page.locator('#level-select').selectOption('rescue-reflog')
+    await expect(page.getByText('Restore "main" back to commit c2.')).toBeVisible()
+    await page.getByRole('button', { name: 'Hints' }).click()
+    await expect(page.locator('code', { hasText: 'git reset --hard c2' })).toBeVisible()
+
+    await runTerminal(page, 'git reset --hard c2')
+    await expect(page.getByText('Level Complete!')).toBeVisible()
+  })
+
+  test('multi-user Alice & Bob collaboration and ConflictModal resolution', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gitgraph-tour-seen', '1')
+    })
+    await page.goto('')
+
+    await runTerminal(page, 'git init')
+    await runTerminal(page, 'touch shared.ts "base"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "base"')
+    await runTerminal(page, 'git push')
+
+    // Add Bob and clone Alice
+    await page.getByRole('button', { name: 'Add User' }).click()
+    await page.getByRole('button', { name: "Clone Alice's Repo" }).click()
+    await runTerminal(page, 'edit shared.ts "bob edit"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "bob edit"')
+    await runTerminal(page, 'git push')
+
+    // Switch back to Alice, create conflicting edit, pull, and resolve in modal
+    await page.getByRole('button', { name: 'Alice', exact: true }).click()
+    await runTerminal(page, 'edit shared.ts "alice edit"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "alice edit"')
+    await runTerminal(page, 'git pull')
+
+    await expect(page.getByText('Merge Conflict Detected')).toBeVisible()
+    await expect(page.getByText('<<<<<<< HEAD')).toBeVisible()
+    await page.getByRole('button', { name: 'Accept Both' }).click()
+    await expect(page.getByText('Merge Conflict Detected')).not.toBeVisible()
+    await expect(page.locator('svg.w-full')).toContainText('c4')
+  })
+
+  test('responsive layout has no horizontal overflow on desktop and mobile viewports', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gitgraph-tour-seen', '1')
+    })
+
+    for (const vp of [
+      { width: 1280, height: 800 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp)
+      await page.goto('')
+      await expect(page.getByLabel('Git command input')).toBeVisible()
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      )
+      expect(overflow).toBe(false)
+    }
+  })
+})
