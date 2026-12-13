@@ -107,4 +107,19 @@ describe('useGitPlayground', () => {
     expect(pg3.users.value).toHaveLength(1)
     expect(pg3.state.value.initialized).toBe(false)
   })
+
+  it('supports selectLevel, tracks levelGoalReached, and seeds remote state for Level 10 (remote-sync)', () => {
+    const pg = useGitPlayground()
+    expect(pg.currentLevelId.value).toBe('free-play')
+    expect(pg.levelGoalReached.value).toBe(false)
+
+    pg.selectLevel('remote-sync')
+    expect(pg.currentLevelId.value).toBe('remote-sync')
+    expect(pg.state.value.remoteBranches['main']).toBe('c2')
+    expect(pg.levelGoalReached.value).toBe(false)
+
+    pg.run('git pull --rebase')
+    expect(pg.lastCommandOk.value).toBe(true)
+    expect(pg.levelGoalReached.value).toBe(true)
+  })
 })

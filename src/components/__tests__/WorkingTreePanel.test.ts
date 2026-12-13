@@ -109,4 +109,44 @@ describe('WorkingTreePanel', () => {
 
     expect(wrapper.emitted('run')).toEqual([['ignore .env'], ['unignore *.log']])
   })
+
+  it('opens inline file editor pre-filled with content and emits edit command on Save', async () => {
+    const wrapper = mount(WorkingTreePanel, {
+      props: {
+        workingTree: { 'app.ts': 'clean', 'notes.txt': 'untracked' },
+        workingContents: { 'app.ts': 'const a = 1', 'notes.txt': 'hello' },
+        stagingArea: {},
+      },
+    })
+
+    await wrapper.find('button[aria-label="Edit app.ts content"]').trigger('click')
+    const textarea = wrapper.find('textarea[aria-label="File content editor"]')
+    expect(textarea.exists()).toBe(true)
+    expect((textarea.element as HTMLTextAreaElement).value).toBe('const a = 1')
+
+    await textarea.setValue('const a = 2\nconst b = "ok"')
+    await wrapper.find('form[aria-label="Inline file editor"]').trigger('submit')
+
+    expect(wrapper.emitted('run')).toEqual([['edit app.ts "const a = 2\\nconst b = \\"ok\\""']])
+    expect(wrapper.find('textarea[aria-label="File content editor"]').exists()).toBe(false)
+  })
+
+  it('cancels inline file editor without emitting a command', async () => {
+    const wrapper = mount(WorkingTreePanel, {
+      props: {
+        workingTree: { 'app.ts': 'modified' },
+        workingContents: { 'app.ts': 'line 1' },
+        stagingArea: {},
+      },
+    })
+
+    await wrapper.find('button[aria-label="Edit app.ts content"]').trigger('click')
+    expect(wrapper.find('textarea[aria-label="File content editor"]').exists()).toBe(true)
+
+    const cancelBtn = wrapper.findAll('button').find((b) => b.text() === 'Cancel')
+    await cancelBtn!.trigger('click')
+
+    expect(wrapper.find('textarea[aria-label="File content editor"]').exists()).toBe(false)
+    expect(wrapper.emitted('run')).toBeUndefined()
+  })
 })

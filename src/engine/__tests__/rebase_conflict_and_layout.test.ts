@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createInitialState } from '../store'
 import { executeCommand } from '../commands'
+import { resolveRebaseConflict } from '../commands/rebase'
 import { computeGraphLayout } from '../../composables/useGraphLayout'
 
 describe('Rebase Conflict Pausing & DAG Layout Scaling', () => {
@@ -39,6 +40,35 @@ describe('Rebase Conflict Pausing & DAG Layout Scaling', () => {
     const newTip = continued.state.branches['feat']!
     expect(continued.state.commits[newTip]?.message).toBe('feat 2')
     expect(continued.state.commits[newTip]?.copiedFromId).toBe('c3')
+  })
+
+  it('generates conflict marker previews on rebase conflict and resolves via resolveRebaseConflict', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch shared.ts "feat line"').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "feat shared"').state
+
+    state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'touch shared.ts "main line"').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "main shared"').state
+
+    state = executeCommand(state, 'git switch feat').state
+    const paused = executeCommand(state, 'git rebase main')
+    expect(paused.state.pendingRebaseConflict?.previews?.['shared.ts']).toContain('<<<<<<< HEAD')
+    expect(paused.state.pendingRebaseConflict?.previews?.['shared.ts']).toContain('main line')
+    expect(paused.state.pendingRebaseConflict?.previews?.['shared.ts']).toContain('feat line')
+
+    const ours = resolveRebaseConflict(paused.state, 'ours')
+    expect(ours.ok).toBe(true)
+    expect(ours.state.pendingRebaseConflict).toBeUndefined()
+    expect(ours.state.commits[ours.state.branches['feat']!]?.contents?.['shared.ts']).toBe('main line')
+
+    const both = resolveRebaseConflict(paused.state, 'both')
+    expect(both.ok).toBe(true)
+    expect(both.state.commits[both.state.branches['feat']!]?.contents?.['shared.ts']).toContain('main line')
+    expect(both.state.commits[both.state.branches['feat']!]?.contents?.['shared.ts']).toContain('feat line')
   })
 
   it('places merge commits strictly below all parent commits in DAG layout', () => {

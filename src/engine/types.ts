@@ -60,6 +60,7 @@ export interface RepoState {
     pausedCommitId: string
     remainingIds: string[]
     conflictFiles: string[]
+    previews?: Record<string, string>
     originalHead: string
   }
 }

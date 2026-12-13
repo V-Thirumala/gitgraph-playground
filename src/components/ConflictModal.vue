@@ -3,6 +3,7 @@ import { AlertTriangle } from 'lucide-vue-next'
 
 defineProps<{
   open: boolean
+  mode?: 'merge' | 'rebase'
   files: string[]
   targetRef: string
   previews?: Record<string, string>
@@ -10,6 +11,7 @@ defineProps<{
 
 const emit = defineEmits<{
   (e: 'resolve', strategy: 'ours' | 'theirs' | 'both'): void
+  (e: 'abort'): void
 }>()
 </script>
 
@@ -20,12 +22,17 @@ const emit = defineEmits<{
         <div class="flex items-center gap-2.5 text-amber-600 dark:text-amber-400">
           <AlertTriangle class="w-5 h-5 shrink-0" />
           <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Merge Conflict Detected
+            {{ mode === 'rebase' ? 'Rebase Conflict Detected' : 'Merge Conflict Detected' }}
           </h3>
         </div>
 
         <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-          Both your current branch and <code class="font-mono font-semibold text-sky-600 dark:text-sky-400">{{ targetRef }}</code> modified:
+          <template v-if="mode === 'rebase'">
+            Conflict while replaying commits onto <code class="font-mono font-semibold text-sky-600 dark:text-sky-400">{{ targetRef }}</code>:
+          </template>
+          <template v-else>
+            Both your current branch and <code class="font-mono font-semibold text-sky-600 dark:text-sky-400">{{ targetRef }}</code> modified:
+          </template>
         </p>
 
         <div class="flex flex-wrap gap-1.5">
@@ -69,6 +76,15 @@ const emit = defineEmits<{
             Accept Both
           </button>
         </div>
+
+        <button
+          v-if="mode === 'rebase'"
+          type="button"
+          class="w-full px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer border border-rose-300 dark:border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+          @click="emit('abort')"
+        >
+          Abort Rebase
+        </button>
       </div>
     </div>
   </Teleport>

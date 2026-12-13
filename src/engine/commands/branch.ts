@@ -85,21 +85,27 @@ export function handleSwitch(state: RepoState, parsed: ParsedCommand): CommandRe
     if (next.branches[target] || (next.head.type === 'branch' && next.head.ref === target)) {
       return { ok: false, state, explanation: `Branch "${target}" already exists.`, error: `branch '${target}' already exists` }
     }
-    if (headBefore) {
-      next.branches[target] = headBefore
+    const startRef = parsed.args[1]
+    const baseId = startRef ? resolveRef(next, startRef) : headBefore
+    if (startRef && !baseId) {
+      return { ok: false, state, explanation: `Could not find "${startRef}".`, error: `fatal: '${startRef}' is not a commit` }
+    }
+    if (baseId) {
+      next.branches[target] = baseId
+      syncWorkingTreeToCommit(next, baseId)
     }
     next.head = { type: 'branch', ref: target }
     next.reflog.push({
       id: `r${next.reflog.length + 1}`,
       headBefore,
-      headAfter: headBefore,
-      command: `git switch -c ${target}`,
+      headAfter: baseId ?? '',
+      command: startRef ? `git switch -c ${target} ${startRef}` : `git switch -c ${target}`,
       description: `Created and switched to branch ${target}`,
     })
     return {
       ok: true,
       state: next,
-      explanation: `Created branch "${target}" at ${headBefore} and switched HEAD to it.`,
+      explanation: `Created branch "${target}"${baseId ? ` at ${baseId}` : ''} and switched HEAD to it.`,
     }
   }
 

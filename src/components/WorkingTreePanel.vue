@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { FilePlus, FolderGit2, CheckCircle2, Archive, X, EyeOff } from 'lucide-vue-next'
+import { FilePlus, FolderGit2, CheckCircle2, Archive, X, EyeOff, Pencil } from 'lucide-vue-next'
 import { isFileIgnored } from '../engine/ignore'
 import type { FileStatus, StashEntry } from '../engine/types'
 
 const props = defineProps<{
   workingTree: Record<string, FileStatus>
+  workingContents?: Record<string, string>
   stagingArea: Record<string, string>
   stash?: StashEntry[]
   ignorePatterns?: string[]
@@ -17,6 +18,27 @@ const emit = defineEmits<{
 
 const showIgnoreBar = ref(false)
 const newPattern = ref('')
+const editingFile = ref<string | null>(null)
+const draftContent = ref('')
+
+function openEditor(file: string) {
+  editingFile.value = file
+  draftContent.value = props.workingContents?.[file] ?? `// ${file}`
+}
+
+function saveEditor() {
+  if (!editingFile.value) return
+  const escaped = draftContent.value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r?\n/g, '\\n')
+  emit('run', `edit ${editingFile.value} "${escaped}"`)
+  editingFile.value = null
+}
+
+function cancelEditor() {
+  editingFile.value = null
+}
 
 function addIgnorePattern() {
   const pattern = newPattern.value.trim()
@@ -155,6 +177,38 @@ function createSampleFile() {
       </form>
     </div>
 
+    <form
+      v-if="editingFile"
+      aria-label="Inline file editor"
+      class="mb-2 p-2 rounded border border-emerald-300 dark:border-emerald-700/60 bg-white dark:bg-[#020617]/80 space-y-1.5 text-xs"
+      @submit.prevent="saveEditor"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-mono font-semibold text-emerald-700 dark:text-emerald-400">Editing {{ editingFile }}</span>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            class="px-2 py-0.5 text-[11px] rounded cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            @click="cancelEditor"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="px-2 py-0.5 text-[11px] font-medium rounded cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+          >
+            Save
+          </button>
+        </div>
+      </div>
+      <textarea
+        v-model="draftContent"
+        aria-label="File content editor"
+        rows="3"
+        class="w-full px-2 py-1 text-[11px] font-mono rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+      />
+    </form>
+
     <div class="grid grid-cols-2 gap-2 text-xs">
       <div class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#020617]/60">
         <div class="flex items-center justify-between mb-1">
@@ -179,6 +233,16 @@ function createSampleFile() {
             <button
               v-if="status !== 'deleted'"
               type="button"
+              :aria-label="`Edit ${file} content`"
+              :title="`Edit ${file} content`"
+              class="p-0.5 rounded cursor-pointer hover:bg-black/10 dark:hover:bg-white/10"
+              @click="openEditor(file)"
+            >
+              <Pencil class="w-2.5 h-2.5" />
+            </button>
+            <button
+              v-if="status !== 'deleted'"
+              type="button"
               :aria-label="`Remove ${file}`"
               :title="`Delete ${file}`"
               class="p-0.5 rounded cursor-pointer hover:bg-black/10 dark:hover:bg-white/10"
@@ -199,6 +263,15 @@ function createSampleFile() {
               @click="emit('run', `edit ${file}`)"
             >
               {{ file }} (tracked)
+            </button>
+            <button
+              type="button"
+              :aria-label="`Edit ${file} content`"
+              :title="`Edit ${file} content`"
+              class="px-0.5 py-0.5 cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
+              @click="openEditor(file)"
+            >
+              <Pencil class="w-2.5 h-2.5" />
             </button>
             <button
               type="button"

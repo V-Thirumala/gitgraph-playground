@@ -8,7 +8,11 @@ function tokenize(input: string): string[] {
   for (let i = 0; i < input.length; i++) {
     const ch = input[i]!
     if (quote) {
-      if (ch === quote) {
+      if (ch === '\\' && i + 1 < input.length) {
+        const next = input[i + 1]!
+        current += next === 'n' ? '\n' : next
+        i += 1
+      } else if (ch === quote) {
         quote = null
       } else {
         current += ch

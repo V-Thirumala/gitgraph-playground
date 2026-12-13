@@ -260,4 +260,44 @@ describe('GraphCanvas', () => {
     await wrapper.setProps({ repoUrl: 'https://github.com/bob/playground.git' })
     expect(wrapper.find('[aria-label="Close commit inspector"]').exists()).toBe(false)
   })
+
+  it('renders tag pills cleanly and displays root commit and deleted file diffs in inspector', async () => {
+    const c1: CommitNode = {
+      id: 'c1',
+      message: 'root',
+      parentIds: [],
+      tree: { 'README.md': 'c1', 'old.ts': 'c1' },
+      timestamp: 1,
+    }
+    const c2: CommitNode = {
+      id: 'c2',
+      message: 'drop old.ts',
+      parentIds: ['c1'],
+      tree: { 'README.md': 'c1' },
+      timestamp: 2,
+    }
+    const layout: GraphLayout = {
+      nodes: [
+        { id: 'c1', message: 'root', x: 160, y: 90, lane: 0, branches: [], tags: ['v0.1'], isHead: false, isReachable: true },
+        { id: 'c2', message: 'drop old.ts', x: 160, y: 195, lane: 0, branches: ['main'], tags: ['v1.0'], isHead: true, isReachable: true },
+      ],
+      edges: [{ id: 'c1->c2', fromId: 'c1', toId: 'c2', d: 'M 160 90 L 160 195', isReachable: true }],
+      width: 600,
+      height: 400,
+    }
+
+    const wrapper = mount(GraphCanvas, {
+      props: { layout, initialized: true, commits: { c1, c2 } },
+    })
+
+    expect(wrapper.text()).toContain('v0.1')
+    expect(wrapper.text()).toContain('v1.0')
+
+    const nodeGroups = wrapper.findAll('g.cursor-pointer')
+    await nodeGroups[0]!.trigger('click')
+    expect(wrapper.text()).toContain('Parents:none (root)')
+
+    await nodeGroups[1]!.trigger('click')
+    expect(wrapper.text()).toContain('-old.ts')
+  })
 })

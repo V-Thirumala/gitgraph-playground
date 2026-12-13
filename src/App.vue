@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { GitBranch, Undo2, Redo2, RotateCcw, Sun, Moon, BookOpen, UserPlus, HelpCircle } from 'lucide-vue-next'
+import { computed, onMounted, ref, watch } from 'vue'
+import { GitBranch, Undo2, Redo2, RotateCcw, Sun, Moon, BookOpen, UserPlus, HelpCircle, Lightbulb, ArrowRight } from 'lucide-vue-next'
 import CheatsheetModal from './components/CheatsheetModal.vue'
 import ConflictModal from './components/ConflictModal.vue'
 import ExplanationBar from './components/ExplanationBar.vue'
 import GraphCanvas from './components/GraphCanvas.vue'
 import InteractiveRebaseModal from './components/InteractiveRebaseModal.vue'
+import LevelSelector from './components/LevelSelector.vue'
 import SpotlightTour, { type TourStep } from './components/SpotlightTour.vue'
 import TerminalPanel from './components/TerminalPanel.vue'
 import WorkingTreePanel from './components/WorkingTreePanel.vue'
 import { useGitPlayground } from './composables/useGitPlayground'
 import { useGraphLayout } from './composables/useGraphLayout'
 import { useTheme } from './composables/useTheme'
+import { LEVELS } from './data/levels'
 
 const { theme, toggleTheme } = useTheme()
 const {
@@ -26,12 +28,16 @@ const {
   lastCommandOk,
   terminalLog,
   pendingRebase,
+  currentLevelId,
+  currentLevel,
+  levelGoalReached,
   addUser,
   switchUser,
   run,
   undo,
   redo,
   resetPlayground,
+  selectLevel,
   resolveConflict,
   applyRebase,
   cancelRebase,
@@ -40,6 +46,16 @@ const {
 const layout = useGraphLayout(state)
 const cheatsheetOpen = ref(false)
 const tourOpen = ref(false)
+const showHints = ref(false)
+
+watch(currentLevelId, () => {
+  showHints.value = false
+})
+
+const nextLevel = computed(() => {
+  const idx = LEVELS.findIndex((l) => l.id === currentLevelId.value)
+  return idx >= 0 && idx + 1 < LEVELS.length ? LEVELS[idx + 1]! : null
+})
 
 const TOUR_STEPS: TourStep[] = [
   {
@@ -102,8 +118,8 @@ function dismissError() {
 <template>
   <div class="flex flex-col h-screen w-screen overflow-hidden bg-slate-50 dark:bg-[#020617] text-slate-900 dark:text-slate-50">
     <!-- Top Bar -->
-    <header class="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1223]">
-      <div class="flex items-center gap-3">
+    <header class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1223]">
+      <div class="flex flex-wrap items-center gap-3">
         <div class="flex items-center gap-2 font-semibold text-sm tracking-tight">
           <GitBranch class="w-4 h-4 text-emerald-500" />
           <span>GitGraph Playground</span>
@@ -135,6 +151,15 @@ function dismissError() {
             <span class="hidden sm:inline">Add User</span>
           </button>
         </div>
+
+        <!-- Challenge Selector -->
+        <div class="w-px h-4 bg-slate-200 dark:bg-slate-700 hidden md:block" />
+        <LevelSelector
+          :levels="LEVELS"
+          :current-level-id="currentLevelId"
+          :goal-reached="levelGoalReached"
+          @select="selectLevel"
+        />
       </div>
 
       <div class="flex items-center gap-1.5">
@@ -206,6 +231,43 @@ function dismissError() {
             @dismiss="dismissError"
           />
         </div>
+        <div
+          v-if="currentLevelId !== 'free-play'"
+          class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-emerald-50/70 dark:bg-emerald-950/20 text-xs"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">Goal:</span>
+            <span class="text-slate-700 dark:text-slate-200">{{ currentLevel.goalDescription }}</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded cursor-pointer bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-400 transition-colors"
+              @click="showHints = !showHints"
+            >
+              <Lightbulb class="w-3 h-3 text-amber-500" />
+              {{ showHints ? 'Hide Hints' : 'Hints' }}
+            </button>
+            <button
+              v-if="levelGoalReached && nextLevel"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+              @click="selectLevel(nextLevel.id)"
+            >
+              Next Challenge
+              <ArrowRight class="w-3 h-3" />
+            </button>
+          </div>
+          <div v-if="showHints" class="w-full flex flex-wrap gap-1.5 pt-1">
+            <code
+              v-for="(hint, idx) in currentLevel.hints"
+              :key="idx"
+              class="px-2 py-0.5 rounded font-mono text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+            >
+              {{ hint }}
+            </code>
+          </div>
+        </div>
         <div data-tour="graph" class="flex flex-1 min-h-0">
           <GraphCanvas
             :layout="layout"
@@ -225,6 +287,7 @@ function dismissError() {
         <div data-tour="working-tree">
           <WorkingTreePanel
             :working-tree="state.workingTree"
+            :working-contents="state.workingContents"
             :staging-area="state.stagingArea"
             :stash="state.stash"
             :ignore-patterns="state.ignorePatterns"
@@ -248,11 +311,13 @@ function dismissError() {
       @close="closeTour"
     />
     <ConflictModal
-      :open="Boolean(state.pendingConflict)"
-      :files="state.pendingConflict?.files ?? []"
-      :target-ref="state.pendingConflict?.targetRef ?? ''"
-      :previews="state.pendingConflict?.previews"
+      :open="Boolean(state.pendingConflict || state.pendingRebaseConflict)"
+      :mode="state.pendingRebaseConflict ? 'rebase' : 'merge'"
+      :files="state.pendingRebaseConflict?.conflictFiles ?? state.pendingConflict?.files ?? []"
+      :target-ref="state.pendingRebaseConflict?.targetRef ?? state.pendingConflict?.targetRef ?? ''"
+      :previews="state.pendingRebaseConflict?.previews ?? state.pendingConflict?.previews"
       @resolve="resolveConflict"
+      @abort="run('git rebase --abort')"
     />
     <InteractiveRebaseModal
       :open="Boolean(pendingRebase)"

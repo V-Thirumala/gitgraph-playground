@@ -75,4 +75,14 @@ describe('Command Parser', () => {
       })
     }
   })
+
+  it('parses escaped quotes and newlines inside quoted edit/touch content', () => {
+    const parsed = parseCommand('edit app.ts "const msg = \\"hi\\"\\nexport default msg"')
+    expect(parsed).toEqual({
+      program: 'edit',
+      command: 'edit',
+      args: ['app.ts', 'const msg = "hi"\nexport default msg'],
+      flags: {},
+    })
+  })
 })

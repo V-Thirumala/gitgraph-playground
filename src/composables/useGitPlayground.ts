@@ -1,7 +1,8 @@
 import { computed, ref, watch } from 'vue'
+import { LEVELS } from '../data/levels'
 import { executeCommand } from '../engine/commands'
 import { resolveMergeConflict } from '../engine/commands/merge'
-import { applyInteractiveRebase, getRebasePlan, type InteractiveRebaseItem } from '../engine/commands/rebase'
+import { applyInteractiveRebase, getRebasePlan, resolveRebaseConflict as resolveRebaseEngineConflict, type InteractiveRebaseItem } from '../engine/commands/rebase'
 import { cloneFromRemote } from '../engine/commands/remote'
 import { parseCommand } from '../engine/parser'
 import { createEmptyState } from '../engine/store'
@@ -36,6 +37,7 @@ interface PersistedPlayground {
   sharedRemoteBranches: Record<string, string>
   sharedRemoteCommits: Record<string, CommitNode>
   globalNextCommitNum: number
+  currentLevelId?: string
 }
 
 function loadPersistedState(): PersistedPlayground | null {
@@ -56,6 +58,7 @@ export function useGitPlayground() {
   const sharedRemoteBranches = ref<Record<string, string>>(saved?.sharedRemoteBranches ?? {})
   const sharedRemoteCommits = ref<Record<string, CommitNode>>(saved?.sharedRemoteCommits ?? {})
   const globalNextCommitNum = ref(saved?.globalNextCommitNum ?? 1)
+  const currentLevelId = ref(saved?.currentLevelId ?? LEVELS[0]!.id)
   let entryCounter = 1
   let userCounter = (saved?.users.length ?? 0) + 1
 
@@ -86,6 +89,7 @@ export function useGitPlayground() {
         sharedRemoteBranches: sharedRemoteBranches.value,
         sharedRemoteCommits: sharedRemoteCommits.value,
         globalNextCommitNum: globalNextCommitNum.value,
+        currentLevelId: currentLevelId.value,
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
     } catch {
@@ -94,7 +98,7 @@ export function useGitPlayground() {
   }
 
   watch(
-    [users, activeUserId, sharedRemoteBranches, sharedRemoteCommits, globalNextCommitNum],
+    [users, activeUserId, sharedRemoteBranches, sharedRemoteCommits, globalNextCommitNum, currentLevelId],
     persistState,
     { deep: true, flush: 'sync' },
   )
@@ -148,6 +152,11 @@ export function useGitPlayground() {
     }
   })
 
+  const currentLevel = computed(
+    () => LEVELS.find((l) => l.id === currentLevelId.value) ?? LEVELS[0]!,
+  )
+  const levelGoalReached = computed(() => currentLevel.value.checkGoal(state.value))
+
   const canUndo = computed(() => activeUser.value.historyIndex > 0)
   const canRedo = computed(() => activeUser.value.historyIndex < activeUser.value.history.length - 1)
   const lastExplanation = computed(() => activeUser.value.lastExplanation)
@@ -184,7 +193,8 @@ export function useGitPlayground() {
       return
     }
     if (trimmed === 'reset-playground') {
-      resetPlayground()
+      currentLevelId.value = LEVELS[0]!.id
+      resetPlayground(createEmptyState())
       return
     }
 
@@ -260,13 +270,19 @@ export function useGitPlayground() {
     u.lastCommandOk = true
   }
 
-  function resetPlayground(initialState?: RepoState) {
-    sharedRemoteBranches.value = {}
-    sharedRemoteCommits.value = {}
-    globalNextCommitNum.value = initialState?.nextCommitNum ?? 1
-    users.value = [createSession('Alice', initialState)]
-    activeUserId.value = users.value[0]!.id
-    if (typeof localStorage !== 'undefined') {
+  function resetPlayground(initialState?: RepoState, explanationOverride?: string) {
+    const seed = initialState ?? currentLevel.value.initialState()
+    sharedRemoteBranches.value = { ...(seed.remoteBranches ?? {}) }
+    sharedRemoteCommits.value =
+      Object.keys(seed.remoteBranches ?? {}).length > 0 ? { ...seed.commits } : {}
+    globalNextCommitNum.value = seed.nextCommitNum ?? 1
+    const session = createSession('Alice', seed)
+    if (explanationOverride) {
+      session.lastExplanation = explanationOverride
+    }
+    users.value = [session]
+    activeUserId.value = session.id
+    if (typeof localStorage !== 'undefined' && currentLevelId.value === LEVELS[0]!.id && !initialState) {
       try {
         localStorage.removeItem(STORAGE_KEY)
       } catch {
@@ -275,9 +291,17 @@ export function useGitPlayground() {
     }
   }
 
+  function selectLevel(levelId: string) {
+    const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0]!
+    currentLevelId.value = level.id
+    resetPlayground(level.initialState(), level.description)
+  }
+
   function resolveConflict(strategy: 'ours' | 'theirs' | 'both') {
     const u = activeUser.value
-    const result = resolveMergeConflict(state.value, strategy)
+    const result = state.value.pendingRebaseConflict
+      ? resolveRebaseEngineConflict(state.value, strategy)
+      : resolveMergeConflict(state.value, strategy)
     u.lastExplanation = result.explanation
     u.lastCommandOk = result.ok
     if (result.ok) {
@@ -317,12 +341,16 @@ export function useGitPlayground() {
     lastCommandOk,
     terminalLog,
     pendingRebase,
+    currentLevelId,
+    currentLevel,
+    levelGoalReached,
     addUser,
     switchUser,
     run,
     undo,
     redo,
     resetPlayground,
+    selectLevel,
     resolveConflict,
     applyRebase,
     cancelRebase,
