@@ -20,6 +20,7 @@ const SECTIONS = [
       { cmd: 'ignore *.log', desc: 'Ignore matching untracked files in .gitignore' },
       { cmd: 'git add .', desc: 'Stage all modified/untracked files' },
       { cmd: 'git diff --staged', desc: 'Inspect staged line-by-line changes against HEAD' },
+      { cmd: 'git blame app.ts', desc: 'See which commit introduced or changed each line' },
       { cmd: 'git commit -m "msg"', desc: 'Save staged snapshot as a new commit' },
       { cmd: 'git status', desc: 'Check Working Directory & Staging Area' },
     ],

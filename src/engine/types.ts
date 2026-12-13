@@ -67,6 +67,7 @@ export interface RepoState {
     originalHead: HeadState
     badId?: string
     goodId?: string
+    goodIds?: string[]
     candidates: string[]
     currentId?: string
   }

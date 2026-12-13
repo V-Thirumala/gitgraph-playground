@@ -5,7 +5,7 @@ import { handleBranch, handleSwitch } from './branch'
 import { handleCherryPick, handleRevert } from './cherryPick'
 import { handleCommit } from './commit'
 import { handleInit } from './init'
-import { handleDiff, handleLog, handleShow } from './inspect'
+import { handleBlame, handleDiff, handleLog, handleShow } from './inspect'
 import { handleMerge } from './merge'
 import { handleRebase } from './rebase'
 import { handleReflog } from './reflog'
@@ -92,6 +92,8 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
       return handleShow(state, parsed)
     case 'diff':
       return handleDiff(state, parsed)
+    case 'blame':
+      return handleBlame(state, parsed)
     default:
       return {
         ok: false,

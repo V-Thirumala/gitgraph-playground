@@ -62,4 +62,38 @@ describe('git bisect', () => {
     // Duplicate start while active errors clearly
     expect(executeCommand(quick.state, 'git bisect start').ok).toBe(false)
   })
+
+  it('bisects across merged feature branches (non-first-parent DAG commits)', () => {
+    let state = createInitialState() // c1 (good)
+    state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat1.ts "ok"').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "feat 1"').state // c2
+    state = executeCommand(state, 'touch feat2.ts "buggy"').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "feat 2 (bug)"').state // c3
+
+    state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'touch main1.ts "ok"').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "main 1"').state // c4
+
+    // Merge feat (c3) into main (c4) -> c5 (merge commit, first parent is c4, second parent is c3)
+    state = executeCommand(state, 'git merge feat').state // c5
+
+    const started = executeCommand(state, 'git bisect start c5 c1')
+    expect(started.ok).toBe(true)
+    // Candidates across the full DAG should include c2 and c3 from the merged feat branch
+    expect(started.state.bisect?.candidates).toContain('c2')
+    expect(started.state.bisect?.candidates).toContain('c3')
+
+    // Mark c4 (main) good, c2 (feat1) good -> narrows down to c3 or c5; mark c5 bad -> finds c3 if c3 tested bad
+    let cur = started.state
+    while (cur.bisect && cur.bisect.candidates.length > 1) {
+      const id = cur.bisect.currentId!
+      const isBad = id === 'c3' || id === 'c5'
+      cur = executeCommand(cur, isBad ? 'git bisect bad' : 'git bisect good').state
+    }
+    expect(cur.bisect?.currentId).toBe('c3')
+  })
 })

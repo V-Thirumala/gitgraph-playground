@@ -137,6 +137,43 @@ export function handleMerge(state: RepoState, parsed: ParsedCommand): CommandRes
 
   const next = cloneState(state)
 
+  if (parsed.flags.squash) {
+    const headTree = next.commits[headId]?.tree ?? {}
+    const targetTree = next.commits[targetId]?.tree ?? {}
+    const baseId = findCommonAncestor(next, headId, targetId)
+    const baseTree = baseId ? (next.commits[baseId]?.tree ?? {}) : {}
+    const targetContents = next.commits[targetId]?.contents ?? {}
+    next.stagedContents = next.stagedContents ?? {}
+    next.workingContents = next.workingContents ?? {}
+
+    let stagedCount = 0
+    for (const [file, val] of Object.entries(targetTree)) {
+      const changedInTarget = !(file in baseTree) || targetTree[file] !== baseTree[file]
+      if (!changedInTarget) continue
+
+      if (!(file in headTree)) {
+        next.stagingArea[file] = 'added'
+        next.workingTree[file] = 'clean'
+        stagedCount++
+      } else if (headTree[file] !== val) {
+        next.stagingArea[file] = 'modified'
+        next.workingTree[file] = 'clean'
+        stagedCount++
+      }
+      if (targetContents[file] !== undefined) {
+        next.stagedContents[file] = targetContents[file]!
+        next.workingContents[file] = targetContents[file]!
+      }
+    }
+
+    return {
+      ok: true,
+      state: next,
+      explanation: `Squash merge: staged ${stagedCount} file change(s) from "${targetRef}" without committing. Run "git commit" to create a single commit.`,
+      output: `Squash commit -- not updating HEAD\nAutomatic squash went well; stopped before committing as requested`,
+    }
+  }
+
   if (isAncestor(next, headId, targetId) && !parsed.flags['no-ff']) {
     if (next.head.type === 'branch') {
       next.branches[next.head.ref] = targetId

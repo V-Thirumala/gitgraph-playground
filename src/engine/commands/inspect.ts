@@ -249,3 +249,63 @@ export function handleDiff(state: RepoState, parsed: ParsedCommand): CommandResu
     output: formatDiffEntries(diff, headContents, targetContents),
   }
 }
+
+function getCommitLines(state: RepoState, commitId: string, file: string): string[] | null {
+  const commit = state.commits[commitId]
+  if (!commit || !(file in commit.tree)) return null
+  const text = commit.contents?.[file]
+  return text !== undefined ? text.split('\n') : [`// ${file}`]
+}
+
+export function handleBlame(state: RepoState, parsed: ParsedCommand): CommandResult {
+  const file = parsed.args[0]
+  if (!file) {
+    return { ok: false, state, explanation: 'Specify a file to blame.', error: 'usage: git blame <file>' }
+  }
+
+  const headId = resolveRef(state, 'HEAD')
+  if (!headId || !state.commits[headId] || !(file in state.commits[headId]!.tree)) {
+    return {
+      ok: false,
+      state,
+      explanation: `File "${file}" not found in HEAD.`,
+      error: `fatal: no such path '${file}' in HEAD`,
+    }
+  }
+
+  const headLines = getCommitLines(state, headId, file) ?? []
+  const outputLines = headLines.map((lineText, idx) => {
+    let culpritId = headId
+    let curId: string | undefined = headId
+
+    while (curId) {
+      const curLines = getCommitLines(state, curId, file)
+      if (!curLines) break
+      const parentId: string | undefined = state.commits[curId]?.parentIds[0]
+      if (!parentId) {
+        culpritId = curId
+        break
+      }
+      const parentLines = getCommitLines(state, parentId, file)
+      const parentHasLine =
+        parentLines !== null &&
+        (parentLines[idx] === lineText || (parentLines.length !== curLines.length && parentLines.includes(lineText)))
+      if (!parentHasLine) {
+        culpritId = curId
+        break
+      }
+      culpritId = parentId
+      curId = parentId
+    }
+
+    const msg = state.commits[culpritId]?.message ?? ''
+    return `${culpritId} (${msg}) ${idx + 1}) ${lineText}`
+  })
+
+  return {
+    ok: true,
+    state,
+    explanation: `Annotated ${outputLines.length} line(s) of "${file}" with originating commits.`,
+    output: outputLines.join('\n'),
+  }
+}

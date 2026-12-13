@@ -1,40 +1,56 @@
 import { cloneState, getHeadCommitId, resolveRef, syncWorkingTreeToCommit } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 
-function collectRange(state: RepoState, goodId: string, badId: string): string[] | null {
-  const chain: string[] = []
+function collectAllAncestors(state: RepoState, startId: string): Set<string> {
   const visited = new Set<string>()
-  let cur: string | undefined = badId
-  while (cur && !visited.has(cur)) {
-    visited.add(cur)
-    if (cur === goodId) {
-      return chain.reverse()
+  const queue = [startId]
+  while (queue.length > 0) {
+    const id = queue.shift()!
+    if (visited.has(id)) continue
+    visited.add(id)
+    const commit = state.commits[id]
+    if (commit) {
+      queue.push(...commit.parentIds)
     }
-    chain.push(cur)
-    cur = state.commits[cur]?.parentIds[0]
   }
-  return null
+  return visited
+}
+
+function collectDagRange(state: RepoState, goodIds: string[], badId: string): string[] | null {
+  const badAncestors = collectAllAncestors(state, badId)
+  const validGood = goodIds.some((gid) => badAncestors.has(gid))
+  if (!validGood) return null
+
+  const goodAncestors = new Set<string>()
+  for (const gid of goodIds) {
+    for (const aid of collectAllAncestors(state, gid)) {
+      goodAncestors.add(aid)
+    }
+  }
+
+  return state.commitOrder.filter((id) => badAncestors.has(id) && !goodAncestors.has(id))
 }
 
 function stepBisect(next: RepoState): CommandResult {
   const b = next.bisect!
-  if (!b.badId || !b.goodId) {
+  const goodIds = b.goodIds ?? (b.goodId ? [b.goodId] : [])
+  if (!b.badId || goodIds.length === 0) {
     return {
       ok: true,
       state: next,
       explanation: b.badId
         ? `Marked ${b.badId} as bad. Now mark a known good commit with "git bisect good <commit>".`
-        : `Marked ${b.goodId} as good. Now mark a known bad commit with "git bisect bad <commit>".`,
+        : `Marked ${goodIds[0]} as good. Now mark a known bad commit with "git bisect bad <commit>".`,
     }
   }
 
-  const range = collectRange(next, b.goodId, b.badId)
+  const range = collectDagRange(next, goodIds, b.badId)
   if (!range || range.length === 0) {
     return {
       ok: false,
       state: next,
-      explanation: `Invalid bisect range between ${b.goodId} (good) and ${b.badId} (bad).`,
-      error: `fatal: '${b.goodId}' is not an ancestor of '${b.badId}'`,
+      explanation: `Invalid bisect range between ${goodIds.join(', ')} (good) and ${b.badId} (bad).`,
+      error: `fatal: '${goodIds[0]}' is not an ancestor of '${b.badId}'`,
     }
   }
 
@@ -88,6 +104,7 @@ export function handleBisect(state: RepoState, parsed: ParsedCommand): CommandRe
     const next = cloneState(state)
     next.bisect = {
       originalHead: { ...state.head },
+      goodIds: [],
       candidates: [],
     }
 
@@ -104,6 +121,7 @@ export function handleBisect(state: RepoState, parsed: ParsedCommand): CommandRe
       }
       next.bisect.badId = badId
       next.bisect.goodId = goodId
+      next.bisect.goodIds = [goodId]
       return stepBisect(next)
     }
 
@@ -149,6 +167,10 @@ export function handleBisect(state: RepoState, parsed: ParsedCommand): CommandRe
       next.bisect!.badId = commitId
     } else {
       next.bisect!.goodId = commitId
+      const existing = next.bisect!.goodIds ?? []
+      if (!existing.includes(commitId)) {
+        next.bisect!.goodIds = [...existing, commitId]
+      }
     }
     return stepBisect(next)
   }
