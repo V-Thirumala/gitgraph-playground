@@ -72,4 +72,41 @@ describe('WorkingTreePanel', () => {
     await addFileBtn!.trigger('click')
     expect(wrapper.emitted('run')).toEqual([['touch file1.ts']])
   })
+
+  it('displays ignored untracked files with (ignored) badge without showing Stage All', () => {
+    const wrapper = mount(WorkingTreePanel, {
+      props: {
+        workingTree: { 'README.md': 'clean', 'debug.log': 'untracked' },
+        stagingArea: {},
+        ignorePatterns: ['*.log'],
+      },
+    })
+
+    expect(wrapper.text()).toContain('debug.log (ignored)')
+    expect(wrapper.text()).toContain('Clean')
+    const stageBtn = wrapper.findAll('button').find((b) => b.text().includes('Stage All'))
+    expect(stageBtn).toBeUndefined()
+  })
+
+  it('allows adding and removing .gitignore patterns from the UI', async () => {
+    const wrapper = mount(WorkingTreePanel, {
+      props: {
+        workingTree: {},
+        stagingArea: {},
+        ignorePatterns: ['*.log'],
+      },
+    })
+
+    const toggleBtn = wrapper.findAll('button').find((b) => b.text().includes('.gitignore'))
+    expect(toggleBtn).toBeDefined()
+    await toggleBtn!.trigger('click')
+
+    const input = wrapper.find('input[aria-label="Ignore pattern"]')
+    await input.setValue('.env')
+    await wrapper.find('form[aria-label="Add ignore pattern"]').trigger('submit')
+
+    await wrapper.find('button[aria-label="Unignore *.log"]').trigger('click')
+
+    expect(wrapper.emitted('run')).toEqual([['ignore .env'], ['unignore *.log']])
+  })
 })

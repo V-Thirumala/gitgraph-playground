@@ -16,6 +16,7 @@ const SECTIONS = [
     items: [
       { cmd: 'git init', desc: 'Initialize a new empty Git repository' },
       { cmd: 'touch app.ts', desc: 'Create a new file in Working Directory' },
+      { cmd: 'ignore *.log', desc: 'Ignore matching untracked files in .gitignore' },
       { cmd: 'git add .', desc: 'Stage all modified/untracked files' },
       { cmd: 'git commit -m "msg"', desc: 'Save staged snapshot as a new commit' },
       { cmd: 'git status', desc: 'Check Working Directory & Staging Area' },

@@ -1,20 +1,39 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { FilePlus, FolderGit2, CheckCircle2, Archive, X } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import { FilePlus, FolderGit2, CheckCircle2, Archive, X, EyeOff } from 'lucide-vue-next'
+import { isFileIgnored } from '../engine/ignore'
 import type { FileStatus, StashEntry } from '../engine/types'
 
 const props = defineProps<{
   workingTree: Record<string, FileStatus>
   stagingArea: Record<string, string>
   stash?: StashEntry[]
+  ignorePatterns?: string[]
 }>()
 
 const emit = defineEmits<{
   (e: 'run', command: string): void
 }>()
 
+const showIgnoreBar = ref(false)
+const newPattern = ref('')
+
+function addIgnorePattern() {
+  const pattern = newPattern.value.trim()
+  if (!pattern) return
+  emit('run', `ignore ${pattern}`)
+  newPattern.value = ''
+}
+
 const dirtyFiles = computed(() =>
-  Object.entries(props.workingTree).filter(([, status]) => status !== 'clean'),
+  Object.entries(props.workingTree).filter(
+    ([file, status]) => status !== 'clean' && !isFileIgnored(file, props.ignorePatterns, status),
+  ),
+)
+const ignoredFiles = computed(() =>
+  Object.entries(props.workingTree).filter(
+    ([file, status]) => isFileIgnored(file, props.ignorePatterns, status),
+  ),
 )
 const trackedFiles = computed(() =>
   Object.entries(props.workingTree).filter(([, status]) => status === 'clean'),
@@ -47,6 +66,23 @@ function createSampleFile() {
           + File
         </button>
         <button
+          type="button"
+          class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded cursor-pointer border transition-colors"
+          :class="showIgnoreBar
+            ? 'bg-slate-200 dark:bg-slate-700 border-slate-400 dark:border-slate-500 text-slate-800 dark:text-slate-100'
+            : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'"
+          @click="showIgnoreBar = !showIgnoreBar"
+        >
+          <EyeOff class="w-3 h-3" />
+          .gitignore
+          <span
+            v-if="ignorePatterns && ignorePatterns.length > 0"
+            class="px-1 rounded-full text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+          >
+            {{ ignorePatterns.length }}
+          </span>
+        </button>
+        <button
           v-if="dirtyFiles.length > 0"
           type="button"
           class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
@@ -67,13 +103,65 @@ function createSampleFile() {
       </div>
     </div>
 
+    <div
+      v-if="showIgnoreBar"
+      class="mb-2 p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#020617]/70 space-y-1.5 text-xs"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-medium text-slate-500 dark:text-slate-400">.gitignore rules</span>
+        <div class="flex items-center gap-1">
+          <button
+            v-for="preset in ['*.log', '.env', 'dist/']"
+            :key="preset"
+            type="button"
+            class="px-1.5 py-0.5 text-[10px] font-mono rounded cursor-pointer bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
+            @click="emit('run', `ignore ${preset}`)"
+          >
+            + {{ preset }}
+          </button>
+        </div>
+      </div>
+      <div v-if="ignorePatterns && ignorePatterns.length > 0" class="flex flex-wrap gap-1">
+        <span
+          v-for="pattern in ignorePatterns"
+          :key="pattern"
+          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+        >
+          <span>{{ pattern }}</span>
+          <button
+            type="button"
+            :aria-label="`Unignore ${pattern}`"
+            class="p-0.5 rounded cursor-pointer hover:text-rose-600 dark:hover:text-rose-400"
+            @click="emit('run', `unignore ${pattern}`)"
+          >
+            <X class="w-2.5 h-2.5" />
+          </button>
+        </span>
+      </div>
+      <form aria-label="Add ignore pattern" class="flex items-center gap-1.5" @submit.prevent="addIgnorePattern">
+        <input
+          v-model="newPattern"
+          type="text"
+          aria-label="Ignore pattern"
+          placeholder="e.g. *.log or .env"
+          class="flex-1 px-2 py-1 text-[11px] font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+        />
+        <button
+          type="submit"
+          class="px-2 py-1 text-[11px] font-medium rounded cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+        >
+          Ignore
+        </button>
+      </form>
+    </div>
+
     <div class="grid grid-cols-2 gap-2 text-xs">
       <div class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#020617]/60">
         <div class="flex items-center justify-between mb-1">
           <span class="font-medium text-slate-500 dark:text-slate-400">Working Directory</span>
           <span v-if="dirtyFiles.length === 0" class="text-[10px] text-slate-400 dark:text-slate-500 italic">Clean</span>
         </div>
-        <div v-if="dirtyFiles.length === 0 && trackedFiles.length === 0" class="text-slate-400 dark:text-slate-600 italic">
+        <div v-if="dirtyFiles.length === 0 && trackedFiles.length === 0 && ignoredFiles.length === 0" class="text-slate-400 dark:text-slate-600 italic">
           Empty
         </div>
         <div v-else class="flex flex-wrap gap-1">
@@ -117,6 +205,22 @@ function createSampleFile() {
               :aria-label="`Remove ${file}`"
               :title="`Delete ${file}`"
               class="pr-1 py-0.5 cursor-pointer hover:text-rose-600 dark:hover:text-rose-400"
+              @click="emit('run', `rm ${file}`)"
+            >
+              <X class="w-2.5 h-2.5" />
+            </button>
+          </span>
+          <span
+            v-for="[file] in ignoredFiles"
+            :key="file"
+            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[11px] bg-slate-50 text-slate-400 dark:bg-slate-900/70 dark:text-slate-500 border border-dashed border-slate-300 dark:border-slate-700"
+          >
+            <span>{{ file }} (ignored)</span>
+            <button
+              type="button"
+              :aria-label="`Remove ${file}`"
+              :title="`Delete ${file}`"
+              class="p-0.5 rounded cursor-pointer hover:text-rose-500"
               @click="emit('run', `rm ${file}`)"
             >
               <X class="w-2.5 h-2.5" />

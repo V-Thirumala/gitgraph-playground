@@ -227,6 +227,7 @@ function dismissError() {
             :working-tree="state.workingTree"
             :staging-area="state.stagingArea"
             :stash="state.stash"
+            :ignore-patterns="state.ignorePatterns"
             @run="run"
           />
         </div>

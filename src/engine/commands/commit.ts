@@ -1,3 +1,4 @@
+import { isFileIgnored } from '../ignore'
 import { cloneState, getHeadCommitId } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 
@@ -26,7 +27,9 @@ export function handleCommit(state: RepoState, parsed: ParsedCommand): CommandRe
   }
 
   if (Object.keys(next.stagingArea).length === 0 && !isAmend && !allowEmpty) {
-    const hasDirty = Object.values(next.workingTree).some((s) => s !== 'clean')
+    const hasDirty = Object.entries(next.workingTree).some(
+      ([file, s]) => s !== 'clean' && !isFileIgnored(file, next.ignorePatterns, s),
+    )
     if (hasDirty) {
       return {
         ok: false,

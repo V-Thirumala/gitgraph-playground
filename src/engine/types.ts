@@ -38,6 +38,7 @@ export interface RepoState {
   head: HeadState
   workingTree: Record<string, FileStatus>
   stagingArea: Record<string, string>
+  ignorePatterns?: string[]
   stash: StashEntry[]
   reflog: ReflogEntry[]
   nextCommitNum: number
@@ -57,7 +58,7 @@ export interface CommandResult {
 }
 
 export interface ParsedCommand {
-  program: 'git' | 'touch' | 'edit' | 'rm' | 'playground'
+  program: 'git' | 'touch' | 'edit' | 'rm' | 'ignore' | 'unignore' | 'playground'
   command: string
   args: string[]
   flags: Record<string, string | boolean>

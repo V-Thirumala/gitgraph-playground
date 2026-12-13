@@ -1,3 +1,4 @@
+import { isFileIgnored } from '../ignore'
 import { cloneState, getHeadCommitId } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 
@@ -140,6 +141,51 @@ export function handleGitRm(state: RepoState, parsed: ParsedCommand): CommandRes
   }
 }
 
+export function handleIgnore(state: RepoState, parsed: ParsedCommand): CommandResult {
+  const pattern = parsed.args[0]?.trim()
+  if (!pattern) {
+    return { ok: false, state, explanation: 'Missing pattern.', error: 'usage: ignore <pattern>' }
+  }
+  const next = cloneState(state)
+  const patterns = next.ignorePatterns ?? []
+  if (!patterns.includes(pattern)) {
+    patterns.push(pattern)
+  }
+  next.ignorePatterns = patterns
+  next.workingTree['.gitignore'] = isTracked(next, '.gitignore') ? 'modified' : 'untracked'
+  return {
+    ok: true,
+    state: next,
+    explanation: `Added "${pattern}" to .gitignore.`,
+  }
+}
+
+export function handleUnignore(state: RepoState, parsed: ParsedCommand): CommandResult {
+  const pattern = parsed.args[0]?.trim()
+  if (!pattern) {
+    return { ok: false, state, explanation: 'Missing pattern.', error: 'usage: unignore <pattern>' }
+  }
+  const next = cloneState(state)
+  const patterns = next.ignorePatterns ?? []
+  if (!patterns.includes(pattern)) {
+    return {
+      ok: false,
+      state,
+      explanation: `Pattern "${pattern}" is not in .gitignore.`,
+      error: `pattern '${pattern}' not found in .gitignore`,
+    }
+  }
+  next.ignorePatterns = patterns.filter((p) => p !== pattern)
+  if ('.gitignore' in next.workingTree) {
+    next.workingTree['.gitignore'] = isTracked(next, '.gitignore') ? 'modified' : 'untracked'
+  }
+  return {
+    ok: true,
+    state: next,
+    explanation: `Removed "${pattern}" from .gitignore.`,
+  }
+}
+
 export function handleAdd(state: RepoState, parsed: ParsedCommand): CommandResult {
   const target = parsed.args[0]
   if (!target) {
@@ -149,7 +195,7 @@ export function handleAdd(state: RepoState, parsed: ParsedCommand): CommandResul
   if (target === '.' || target === '-A') {
     let count = 0
     for (const [file, status] of Object.entries(next.workingTree)) {
-      if (status !== 'clean') {
+      if (status !== 'clean' && !isFileIgnored(file, next.ignorePatterns, status)) {
         next.stagingArea[file] = stageStatusFor(status)
         if (status === 'deleted') {
           delete next.workingTree[file]
@@ -171,14 +217,22 @@ export function handleAdd(state: RepoState, parsed: ParsedCommand): CommandResul
   if (!next.workingTree[target]) {
     return { ok: false, state, explanation: `File "${target}" not found.`, error: `pathspec '${target}' did not match any files` }
   }
-  if (next.workingTree[target] === 'clean') {
+  const status = next.workingTree[target]
+  if (isFileIgnored(target, next.ignorePatterns, status) && !parsed.flags.f) {
+    return {
+      ok: false,
+      state,
+      explanation: `"${target}" is ignored by .gitignore. Use "git add -f ${target}" to force-stage it.`,
+      error: `The following paths are ignored by one of your .gitignore files: ${target}`,
+    }
+  }
+  if (status === 'clean') {
     return {
       ok: true,
       state,
       explanation: `"${target}" has no changes to stage.`,
     }
   }
-  const status = next.workingTree[target]
   next.stagingArea[target] = stageStatusFor(status)
   if (status === 'deleted') {
     delete next.workingTree[target]
@@ -195,7 +249,7 @@ export function handleAdd(state: RepoState, parsed: ParsedCommand): CommandResul
 export function handleStatus(state: RepoState): CommandResult {
   const staged = Object.keys(state.stagingArea)
   const unstaged = Object.entries(state.workingTree)
-    .filter(([, s]) => s !== 'clean')
+    .filter(([f, s]) => s !== 'clean' && !isFileIgnored(f, state.ignorePatterns, s))
     .map(([f, s]) => `${f} (${s})`)
 
   const headDesc = state.head.type === 'branch'

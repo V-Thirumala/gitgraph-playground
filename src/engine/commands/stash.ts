@@ -1,3 +1,4 @@
+import { isFileIgnored } from '../ignore'
 import { cloneState, getHeadCommitId } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 
@@ -33,7 +34,9 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
     }
   }
 
-  const dirtyEntries = Object.entries(state.workingTree).filter(([, s]) => s !== 'clean')
+  const dirtyEntries = Object.entries(state.workingTree).filter(
+    ([file, s]) => s !== 'clean' && !isFileIgnored(file, state.ignorePatterns, s),
+  )
   const stagedEntries = Object.entries(state.stagingArea)
   if (dirtyEntries.length === 0 && stagedEntries.length === 0) {
     return {
