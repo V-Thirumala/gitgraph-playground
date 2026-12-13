@@ -28,4 +28,18 @@ describe('git stash', () => {
     expect(res.ok).toBe(false)
     expect(res.explanation.toLowerCase()).toContain('no local changes')
   })
+
+  it('resets modified tracked files to clean when stashing', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'edit README.md').state
+    expect(state.workingTree['README.md']).toBe('modified')
+
+    const stashRes = executeCommand(state, 'git stash')
+    expect(stashRes.ok).toBe(true)
+    expect(stashRes.state.workingTree['README.md']).toBe('clean')
+
+    const popRes = executeCommand(stashRes.state, 'git stash pop')
+    expect(popRes.ok).toBe(true)
+    expect(popRes.state.workingTree['README.md']).toBe('modified')
+  })
 })

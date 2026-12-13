@@ -51,7 +51,11 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
   for (const [file, status] of dirtyEntries) {
     if (status !== 'clean') {
       stashedWorking[file] = status
-      delete next.workingTree[file]
+      if (status === 'modified') {
+        next.workingTree[file] = 'clean'
+      } else {
+        delete next.workingTree[file]
+      }
     }
   }
 
