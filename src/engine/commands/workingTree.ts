@@ -188,11 +188,12 @@ export function handleUnignore(state: RepoState, parsed: ParsedCommand): Command
 
 export function handleAdd(state: RepoState, parsed: ParsedCommand): CommandResult {
   const target = parsed.args[0]
-  if (!target) {
+  const stageAll = target === '.' || target === '-A' || Boolean(parsed.flags.A) || Boolean(parsed.flags.all)
+  if (!target && !stageAll) {
     return { ok: false, state, explanation: 'Specify a file or "." to stage.', error: 'usage: git add <file|.>' }
   }
   const next = cloneState(state)
-  if (target === '.' || target === '-A') {
+  if (stageAll) {
     let count = 0
     for (const [file, status] of Object.entries(next.workingTree)) {
       if (status !== 'clean' && !isFileIgnored(file, next.ignorePatterns, status)) {

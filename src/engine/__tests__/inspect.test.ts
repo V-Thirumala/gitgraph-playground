@@ -93,4 +93,46 @@ describe('git log, show, and diff', () => {
     expect(lastResult.ok).toBe(true)
     expect(lastResult.output).toContain('+ b.ts')
   })
+
+  it('git diff reports no file changes on a clean working tree with tracked files', () => {
+    const { lastResult } = run([
+      'touch README.md',
+      'git add README.md',
+      'git commit -m "init"',
+      'git diff',
+    ])
+
+    expect(lastResult.ok).toBe(true)
+    expect(lastResult.output).toBe('  (no file changes)')
+    expect(lastResult.explanation).toContain('no differences')
+  })
+
+  it('git diff reports staged deletion from git rm as deleted (-), not modified (~)', () => {
+    const { lastResult } = run([
+      'touch README.md',
+      'git add README.md',
+      'git commit -m "init"',
+      'git rm README.md',
+      'git diff',
+    ])
+
+    expect(lastResult.ok).toBe(true)
+    expect(lastResult.output).toContain('- README.md')
+    expect(lastResult.output).not.toContain('~ README.md')
+  })
+
+  it('git diff does not report clean tracked files as deleted when another file is staged', () => {
+    const { lastResult } = run([
+      'touch README.md',
+      'git add README.md',
+      'git commit -m "init"',
+      'touch app.ts',
+      'git add app.ts',
+      'git diff',
+    ])
+
+    expect(lastResult.ok).toBe(true)
+    expect(lastResult.output).toContain('+ app.ts')
+    expect(lastResult.output).not.toContain('- README.md')
+  })
 })

@@ -67,6 +67,20 @@ export function getHeadCommitId(state: RepoState): string {
   return state.branches[state.head.ref] ?? ''
 }
 
+export function syncWorkingTreeToCommit(next: RepoState, commitId: string): void {
+  const targetTree = commitId ? (next.commits[commitId]?.tree ?? {}) : {}
+  for (const [file, status] of Object.entries(next.workingTree)) {
+    if (status === 'clean' && !(file in targetTree)) {
+      delete next.workingTree[file]
+    }
+  }
+  for (const file of Object.keys(targetTree)) {
+    if (!next.workingTree[file]) {
+      next.workingTree[file] = 'clean'
+    }
+  }
+}
+
 export function resolveRef(state: RepoState, ref: string): string | null {
   if (!ref) return null
 

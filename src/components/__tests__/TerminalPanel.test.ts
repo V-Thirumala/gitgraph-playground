@@ -101,4 +101,70 @@ describe('TerminalPanel', () => {
     expect(wrapper.text()).toContain('Initialized empty Git repository')
     expect(wrapper.text()).toContain('error: pathspec nope did not match')
   })
+
+  it('autocompletes log, show, diff, and rm git subcommands on Tab', async () => {
+    const wrapper = mount(TerminalPanel, {
+      props: { entries: [] },
+    })
+
+    const input = wrapper.find('input[aria-label="Git command input"]')
+
+    await input.setValue('git lo')
+    await input.trigger('keydown', { key: 'Tab' })
+    expect((input.element as HTMLInputElement).value).toBe('git log ')
+
+    await input.setValue('git sh')
+    await input.trigger('keydown', { key: 'Tab' })
+    expect((input.element as HTMLInputElement).value).toBe('git show ')
+
+    await input.setValue('git di')
+    await input.trigger('keydown', { key: 'Tab' })
+    expect((input.element as HTMLInputElement).value).toBe('git diff ')
+
+    await input.setValue('git rm')
+    await input.trigger('keydown', { key: 'Tab' })
+    expect((input.element as HTMLInputElement).value).toBe('git rm ')
+  })
+
+  it('ignores empty or whitespace-only submissions and clamps ArrowUp/ArrowDown history bounds', async () => {
+    const wrapper = mount(TerminalPanel, {
+      props: { entries: [] },
+    })
+
+    const input = wrapper.find('input[aria-label="Git command input"]')
+    const form = wrapper.find('form')
+
+    await input.setValue('   ')
+    await form.trigger('submit')
+    expect(wrapper.emitted('run')).toBeUndefined()
+
+    await input.setValue('touch app.ts')
+    await form.trigger('submit')
+    expect(wrapper.emitted('run')).toEqual([['touch app.ts']])
+    expect((input.element as HTMLInputElement).value).toBe('')
+
+    // ArrowDown when not browsing history keeps input empty
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect((input.element as HTMLInputElement).value).toBe('')
+
+    // Multiple ArrowUp presses clamp at oldest entry
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    expect((input.element as HTMLInputElement).value).toBe('touch app.ts')
+  })
+
+  it('autocompletes HEAD~1 and origin/main refs on Tab', async () => {
+    const wrapper = mount(TerminalPanel, {
+      props: { entries: [], branches: ['main'] },
+    })
+
+    const input = wrapper.find('input[aria-label="Git command input"]')
+    await input.setValue('git reset --hard HE')
+    await input.trigger('keydown', { key: 'Tab' })
+    expect((input.element as HTMLInputElement).value).toBe('git reset --hard HEAD~1')
+
+    await input.setValue('git merge orig')
+    await input.trigger('keydown', { key: 'Tab' })
+    expect((input.element as HTMLInputElement).value).toBe('git merge origin/main')
+  })
 })

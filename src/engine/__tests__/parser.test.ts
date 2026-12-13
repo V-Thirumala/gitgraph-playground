@@ -41,4 +41,38 @@ describe('Command Parser', () => {
       flags: {},
     })
   })
+
+  it('parses single-quoted strings and combined short flags like -am', () => {
+    const parsed = parseCommand("git commit -am 'quick fix'")
+    expect(parsed).toEqual({
+      program: 'git',
+      command: 'commit',
+      args: [],
+      flags: { a: true, m: 'quick fix' },
+    })
+  })
+
+  it('parses file, ignore, and playground utility commands and returns null on empty input', () => {
+    expect(parseCommand('   ')).toBeNull()
+    expect(parseCommand('unknown')).toBeNull()
+
+    expect(parseCommand('edit README.md')?.program).toBe('edit')
+    expect(parseCommand('rm old.ts')?.program).toBe('rm')
+    expect(parseCommand('ignore *.log')).toEqual({
+      program: 'ignore',
+      command: 'ignore',
+      args: ['*.log'],
+      flags: {},
+    })
+    expect(parseCommand('unignore *.log')?.command).toBe('unignore')
+
+    for (const cmd of ['undo', 'redo', 'clear', 'reset-playground']) {
+      expect(parseCommand(cmd)).toEqual({
+        program: 'playground',
+        command: cmd,
+        args: [],
+        flags: {},
+      })
+    }
+  })
 })

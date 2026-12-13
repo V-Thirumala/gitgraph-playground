@@ -1,4 +1,4 @@
-import { cloneState } from '../store'
+import { cloneState, getHeadCommitId, syncWorkingTreeToCommit } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 import { applyMergeOrConflict } from './merge'
 import { handleRebase } from './rebase'
@@ -109,6 +109,7 @@ export function handlePull(state: RepoState, parsed?: ParsedCommand): CommandRes
   const next = cloneState(fetched)
   if (!localTip || isAncestor(next, localTip, remoteTip)) {
     next.branches[branch] = remoteTip
+    syncWorkingTreeToCommit(next, remoteTip)
     return {
       ok: true,
       state: next,
@@ -187,6 +188,7 @@ export function cloneFromRemote(
   for (const [branch, cid] of Object.entries(next.remoteBranches)) {
     next.trackingBranches[`origin/${branch}`] = cid
   }
+  syncWorkingTreeToCommit(next, getHeadCommitId(next))
 
   return {
     ok: true,

@@ -22,6 +22,9 @@ export function handleCommit(state: RepoState, parsed: ParsedCommand): CommandRe
       if (status === 'modified') {
         next.stagingArea[file] = 'modified'
         next.workingTree[file] = 'clean'
+      } else if (status === 'deleted') {
+        next.stagingArea[file] = 'deleted'
+        delete next.workingTree[file]
       }
     }
   }

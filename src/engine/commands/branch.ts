@@ -1,4 +1,4 @@
-import { cloneState, getHeadCommitId, resolveRef } from '../store'
+import { cloneState, getHeadCommitId, resolveRef, syncWorkingTreeToCommit } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 
 export function handleBranch(state: RepoState, parsed: ParsedCommand): CommandResult {
@@ -50,20 +50,6 @@ export function handleBranch(state: RepoState, parsed: ParsedCommand): CommandRe
   }
 }
 
-function syncWorkingTreeToCommit(next: RepoState, commitId: string) {
-  const targetTree = next.commits[commitId]?.tree ?? {}
-  for (const [file, status] of Object.entries(next.workingTree)) {
-    if (status === 'clean' && !(file in targetTree)) {
-      delete next.workingTree[file]
-    }
-  }
-  for (const file of Object.keys(targetTree)) {
-    if (!next.workingTree[file]) {
-      next.workingTree[file] = 'clean'
-    }
-  }
-}
-
 export function handleSwitch(state: RepoState, parsed: ParsedCommand): CommandResult {
   const target = parsed.args[0]
   if (!target) {
@@ -74,10 +60,12 @@ export function handleSwitch(state: RepoState, parsed: ParsedCommand): CommandRe
   const headBefore = getHeadCommitId(next)
 
   if (parsed.flags.c || parsed.flags.b) {
-    if (next.branches[target]) {
+    if (next.branches[target] || (next.head.type === 'branch' && next.head.ref === target)) {
       return { ok: false, state, explanation: `Branch "${target}" already exists.`, error: `branch '${target}' already exists` }
     }
-    next.branches[target] = headBefore
+    if (headBefore) {
+      next.branches[target] = headBefore
+    }
     next.head = { type: 'branch', ref: target }
     next.reflog.push({
       id: `r${next.reflog.length + 1}`,

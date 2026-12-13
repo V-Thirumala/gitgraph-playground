@@ -1,4 +1,4 @@
-import { cloneState, getHeadCommitId, resolveRef } from '../store'
+import { cloneState, getHeadCommitId, resolveRef, syncWorkingTreeToCommit } from '../store'
 import type { CommandResult, CommitNode, ParsedCommand, RepoState } from '../types'
 
 function collectAncestors(state: RepoState, startId: string): Set<string> {
@@ -63,6 +63,7 @@ export function handleRebase(state: RepoState, parsed: ParsedCommand): CommandRe
   } else {
     next.head = { type: 'detached', commitId: currentTip }
   }
+  syncWorkingTreeToCommit(next, currentTip)
 
   next.reflog.push({
     id: `r${next.reflog.length + 1}`,
@@ -152,6 +153,7 @@ export function applyInteractiveRebase(
   } else {
     next.head = { type: 'detached', commitId: currentTip }
   }
+  syncWorkingTreeToCommit(next, currentTip)
 
   next.reflog.push({
     id: `r${next.reflog.length + 1}`,

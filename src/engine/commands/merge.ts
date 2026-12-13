@@ -1,4 +1,4 @@
-import { cloneState, getHeadCommitId, resolveRef } from '../store'
+import { cloneState, getHeadCommitId, resolveRef, syncWorkingTreeToCommit } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 
 function isAncestor(state: RepoState, ancestorId: string, descendantId: string): boolean {
@@ -93,6 +93,7 @@ export function applyMergeOrConflict(
   } else {
     next.head = { type: 'detached', commitId: mergeId }
   }
+  syncWorkingTreeToCommit(next, mergeId)
 
   next.reflog.push({
     id: `r${next.reflog.length + 1}`,
@@ -133,6 +134,7 @@ export function handleMerge(state: RepoState, parsed: ParsedCommand): CommandRes
     } else {
       next.head = { type: 'detached', commitId: targetId }
     }
+    syncWorkingTreeToCommit(next, targetId)
     next.reflog.push({
       id: `r${next.reflog.length + 1}`,
       headBefore: headId,
@@ -192,6 +194,7 @@ export function resolveMergeConflict(
   } else {
     next.head = { type: 'detached', commitId: mergeId }
   }
+  syncWorkingTreeToCommit(next, mergeId)
 
   next.reflog.push({
     id: `r${next.reflog.length + 1}`,

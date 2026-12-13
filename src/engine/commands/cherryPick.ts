@@ -1,4 +1,4 @@
-import { cloneState, getHeadCommitId, resolveRef } from '../store'
+import { cloneState, getHeadCommitId, resolveRef, syncWorkingTreeToCommit } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 
 export function handleCherryPick(state: RepoState, parsed: ParsedCommand): CommandResult {
@@ -33,6 +33,7 @@ export function handleCherryPick(state: RepoState, parsed: ParsedCommand): Comma
   } else {
     next.head = { type: 'detached', commitId: newId }
   }
+  syncWorkingTreeToCommit(next, newId)
 
   next.reflog.push({
     id: `r${next.reflog.length + 1}`,

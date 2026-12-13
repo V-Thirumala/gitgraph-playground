@@ -161,12 +161,25 @@ export function handleDiff(state: RepoState, parsed: ParsedCommand): CommandResu
 
   const headId = resolveRef(state, 'HEAD')
   const headTree = headId ? (state.commits[headId]?.tree ?? {}) : {}
-  const workingSnapshot: Record<string, string> = { ...state.stagingArea }
+  const workingSnapshot: Record<string, string> = {}
+
   for (const [file, status] of Object.entries(state.workingTree)) {
-    if (status === 'untracked') {
+    if (status === 'clean') {
+      if (file in headTree) {
+        workingSnapshot[file] = headTree[file]!
+      }
+    } else if (status === 'untracked') {
       workingSnapshot[file] = `untracked:${file}`
     } else if (status === 'modified') {
-      workingSnapshot[file] = `modified:${file}:${Date.now()}`
+      workingSnapshot[file] = `modified:${file}`
+    }
+  }
+
+  for (const [file, stagedStatus] of Object.entries(state.stagingArea)) {
+    if (stagedStatus === 'deleted') {
+      delete workingSnapshot[file]
+    } else {
+      workingSnapshot[file] = `staged:${stagedStatus}:${file}`
     }
   }
 
