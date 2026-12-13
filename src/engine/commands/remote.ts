@@ -157,3 +157,44 @@ export function simulateTeammatePush(state: RepoState): CommandResult {
     output: `Teammate (Bob) pushed ${newId} -> origin/main`,
   }
 }
+
+export function cloneFromRemote(
+  state: RepoState,
+  url: string,
+  remotes: Record<string, RepoState>,
+): CommandResult {
+  if (state.initialized) {
+    return {
+      ok: false,
+      state,
+      explanation: 'This workspace is already initialized.',
+      error: 'fatal: destination path already exists and is not an empty directory.',
+    }
+  }
+
+  const source = remotes[url]
+  if (!source || !source.initialized) {
+    return {
+      ok: false,
+      state,
+      explanation: `Repository "${url}" not found. Check the URL from an initialized user tab.`,
+      error: `fatal: repository '${url}' not found`,
+    }
+  }
+
+  const next = cloneState(source)
+  next.workingTree = {}
+  next.stagingArea = {}
+  next.remoteBranches = { ...source.branches, ...source.remoteBranches }
+  next.trackingBranches = {}
+  for (const [branch, cid] of Object.entries(next.remoteBranches)) {
+    next.trackingBranches[`origin/${branch}`] = cid
+  }
+
+  return {
+    ok: true,
+    state: next,
+    explanation: `Cloned repository from ${url} with ${next.commitOrder.length} commit(s) and origin/* tracking branches.`,
+    output: `Cloning into 'playground'...\ndone.`,
+  }
+}

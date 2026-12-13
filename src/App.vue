@@ -14,6 +14,8 @@ const { theme, toggleTheme } = useTheme()
 const {
   users,
   activeUserId,
+  activeUser,
+  availableRepos,
   state,
   canUndo,
   canRedo,
@@ -130,7 +132,14 @@ function handleSelectCommit(commitId: string) {
           :ok="lastCommandOk"
           :is-detached="state.head.type === 'detached'"
         />
-        <GraphCanvas :layout="layout" :initialized="state.initialized" @select-commit="handleSelectCommit" @run="run" />
+        <GraphCanvas
+          :layout="layout"
+          :initialized="state.initialized"
+          :repo-url="activeUser.repoUrl"
+          :clone-targets="availableRepos"
+          @select-commit="handleSelectCommit"
+          @run="run"
+        />
       </section>
 
       <!-- Right: Working Tree + Terminal -->

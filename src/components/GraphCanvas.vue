@@ -6,6 +6,8 @@ import type { GraphLayout } from '../composables/useGraphLayout'
 const props = defineProps<{
   layout: GraphLayout
   initialized: boolean
+  repoUrl?: string
+  cloneTargets?: { ownerName: string; url: string }[]
 }>()
 
 const emit = defineEmits<{
@@ -82,8 +84,25 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
         >
           Initialize Repository (git init)
         </button>
+        <div v-if="!initialized && cloneTargets && cloneTargets.length > 0" class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Or collaborate on an existing project:
+          </p>
+          <div v-for="target in cloneTargets" :key="target.url" class="space-y-1">
+            <code class="block text-[10px] font-mono text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-2 py-1 rounded break-all">
+              git clone {{ target.url }}
+            </code>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer bg-purple-600 hover:bg-purple-500 text-white transition-colors"
+              @click="emit('run', `git clone ${target.url}`)"
+            >
+              Clone {{ target.ownerName }}'s Repo
+            </button>
+          </div>
+        </div>
         <button
-          v-else
+          v-else-if="initialized"
           type="button"
           class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
           @click="emit('run', 'git commit -m &quot;Initial commit&quot;')"

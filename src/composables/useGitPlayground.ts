@@ -1,6 +1,8 @@
 import { computed, ref } from 'vue'
 import { executeCommand } from '../engine/commands'
-import { cloneState, createEmptyState } from '../engine/store'
+import { cloneFromRemote } from '../engine/commands/remote'
+import { parseCommand } from '../engine/parser'
+import { createEmptyState } from '../engine/store'
 import type { CommitNode, RepoState } from '../engine/types'
 
 export interface TerminalEntry {
@@ -14,6 +16,7 @@ export interface TerminalEntry {
 export interface UserSession {
   id: string
   name: string
+  repoUrl: string
   history: RepoState[]
   historyIndex: number
   terminalLog: TerminalEntry[]
@@ -30,31 +33,15 @@ export function useGitPlayground() {
   let userCounter = 1
 
   function createSession(name: string, initial?: RepoState): UserSession {
-    let startState = initial ?? createEmptyState()
-    if (!initial && Object.keys(sharedRemoteBranches.value).length > 0) {
-      startState = cloneState(startState)
-      startState.initialized = true
-      startState.commits = JSON.parse(JSON.stringify(sharedRemoteCommits.value))
-      startState.commitOrder = Object.keys(startState.commits)
-      startState.remoteBranches = { ...sharedRemoteBranches.value }
-      for (const [b, cid] of Object.entries(sharedRemoteBranches.value)) {
-        startState.branches[b] = cid
-        startState.trackingBranches[`origin/${b}`] = cid
-      }
-      startState.head = { type: 'branch', ref: 'main' }
-      startState.nextCommitNum = startState.commitOrder.length + 1
-    }
-
+    const startState = initial ?? createEmptyState()
     return {
       id: `user-${userCounter++}`,
       name,
+      repoUrl: `https://github.com/${name.toLowerCase()}/playground.git`,
       history: [startState],
       historyIndex: 0,
       terminalLog: [],
-      lastExplanation:
-        startState.initialized
-          ? `${name} cloned from origin. Ready to commit, branch, or pull!`
-          : `${name}'s workspace is empty. Run "git init" (or click Initialize Repository) to start!`,
+      lastExplanation: `${name}'s workspace is empty. Run "git init" to start, or "git clone <url>" to collaborate!`,
       lastCommandOk: true,
     }
   }
@@ -64,6 +51,16 @@ export function useGitPlayground() {
 
   const activeUser = computed(
     () => users.value.find((u) => u.id === activeUserId.value) ?? users.value[0]!,
+  )
+
+  const availableRepos = computed(() =>
+    users.value
+      .filter((u) => u.id !== activeUser.value.id && u.history[u.historyIndex]!.initialized)
+      .map((u) => ({
+        ownerName: u.name,
+        url: u.repoUrl,
+        state: u.history[u.historyIndex]!,
+      })),
   )
 
   const state = computed(() => {
@@ -115,7 +112,19 @@ export function useGitPlayground() {
       return
     }
 
-    const result = executeCommand(state.value, trimmed)
+    const parsed = parseCommand(trimmed)
+    let result
+    if (parsed?.program === 'git' && parsed.command === 'clone') {
+      const url = parsed.args[0] ?? ''
+      const remotesMap: Record<string, RepoState> = {}
+      for (const repo of availableRepos.value) {
+        remotesMap[repo.url] = repo.state
+      }
+      result = cloneFromRemote(state.value, url, remotesMap)
+    } else {
+      result = executeCommand(state.value, trimmed)
+    }
+
     u.lastExplanation = result.explanation
     u.lastCommandOk = result.ok
 
@@ -128,8 +137,8 @@ export function useGitPlayground() {
     })
 
     if (result.ok && result.state !== state.value) {
-      if (trimmed.startsWith('git push')) {
-        sharedRemoteBranches.value = { ...result.state.remoteBranches }
+      if (trimmed.startsWith('git push') || trimmed === 'git init') {
+        sharedRemoteBranches.value = { ...sharedRemoteBranches.value, ...result.state.remoteBranches }
         sharedRemoteCommits.value = { ...sharedRemoteCommits.value, ...result.state.commits }
       }
       u.history = [...u.history.slice(0, u.historyIndex + 1), result.state]
@@ -163,6 +172,8 @@ export function useGitPlayground() {
   return {
     users,
     activeUserId,
+    activeUser,
+    availableRepos,
     state,
     canUndo,
     canRedo,
