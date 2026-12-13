@@ -40,7 +40,7 @@ function pillWidth(label: string): number {
 }
 
 const zoom = ref(1)
-const LANE_COLORS = ['#22C55E', '#38BDF8', '#A78BFA', '#F59E0B', '#EC4899']
+const LANE_COLORS = ['#6366F1', '#14B8A6', '#8B5CF6', '#EC4899', '#0EA5E9']
 
 function laneColor(lane: number): string {
   return LANE_COLORS[lane % LANE_COLORS.length]!
@@ -266,7 +266,7 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
         <text
           text-anchor="middle"
           dy="0.35em"
-          class="font-mono text-xs font-bold fill-slate-950 select-none"
+          class="font-mono text-xs font-bold fill-white select-none"
         >
           {{ node.id }}
         </text>
