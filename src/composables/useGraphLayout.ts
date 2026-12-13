@@ -59,6 +59,8 @@ export function computeGraphLayout(state: RepoState): GraphLayout {
   const laneByCommit: Record<string, number> = {}
   const rowByCommit: Record<string, number> = {}
   const occupiedRowsByLane: Record<number, Set<number>> = {}
+  const childrenByCommit: Record<string, string[]> = {}
+  const layers: Record<number, string[]> = {}
 
   let maxLane = 0
   let maxRow = 0
@@ -83,8 +85,60 @@ export function computeGraphLayout(state: RepoState): GraphLayout {
 
     laneByCommit[id] = lane
     rowByCommit[id] = row
+    if (!layers[row]) layers[row] = []
+    layers[row]!.push(id)
+
+    for (const pid of commit.parentIds) {
+      if (!childrenByCommit[pid]) childrenByCommit[pid] = []
+      childrenByCommit[pid]!.push(id)
+    }
+
     if (lane > maxLane) maxLane = lane
     if (row > maxRow) maxRow = row
+  }
+
+  // Sugiyama barycenter sweeps to minimize edge crossings across layers
+  const avgLane = (ids: string[], fallback: number): number => {
+    const valid = ids.map((nid) => laneByCommit[nid]).filter((l): l is number => l !== undefined)
+    if (valid.length === 0) return fallback
+    return valid.reduce((sum, l) => sum + l, 0) / valid.length
+  }
+
+  for (let sweep = 0; sweep < 4; sweep++) {
+    // Upward sweep: order each layer by children's average lane
+    for (let r = maxRow - 1; r >= 0; r--) {
+      const layer = layers[r]
+      if (!layer || layer.length <= 1) continue
+      const scored = layer.map((id) => ({
+        id,
+        score: avgLane(childrenByCommit[id] ?? [], laneByCommit[id] ?? 0),
+        prev: laneByCommit[id] ?? 0,
+      }))
+      scored.sort((a, b) => a.score - b.score || a.prev - b.prev)
+      scored.forEach((item, idx) => {
+        laneByCommit[item.id] = idx
+      })
+    }
+
+    // Downward sweep: order each layer by parents' average lane
+    for (let r = 1; r <= maxRow; r++) {
+      const layer = layers[r]
+      if (!layer || layer.length <= 1) continue
+      const scored = layer.map((id) => ({
+        id,
+        score: avgLane(state.commits[id]?.parentIds ?? [], laneByCommit[id] ?? 0),
+        prev: laneByCommit[id] ?? 0,
+      }))
+      scored.sort((a, b) => a.score - b.score || a.prev - b.prev)
+      scored.forEach((item, idx) => {
+        laneByCommit[item.id] = idx
+      })
+    }
+  }
+
+  maxLane = 0
+  for (const lane of Object.values(laneByCommit)) {
+    if (lane > maxLane) maxLane = lane
   }
 
   const nodes: LayoutNode[] = []

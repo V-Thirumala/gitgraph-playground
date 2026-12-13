@@ -72,4 +72,65 @@ describe('computeGraphLayout', () => {
     expect(c1.branches).toContain('origin/main')
     expect(c1.isHead).toBe(true)
   })
+
+  it('minimizes edge crossings using Sugiyama barycenter ordering when distant branches merge', () => {
+    let state = createInitialState() // c1
+    // Create 3 branches from c1: main (c2, lane 0), mid (c3, lane 1), far (c4, lane 2)
+    state = executeCommand(state, 'touch main.ts').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "main 1"').state // c2
+
+    state = executeCommand(state, 'git switch -c mid c1').state
+    state = executeCommand(state, 'touch mid.ts').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "mid 1"').state // c3
+
+    state = executeCommand(state, 'git switch -c far c1').state
+    state = executeCommand(state, 'touch far.ts').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "far 1"').state // c4
+
+    // Advance mid to row 2 (c5), and merge far (c4) into main (c2) at row 2 (c6)
+    state = executeCommand(state, 'git switch mid').state
+    state = executeCommand(state, 'touch mid2.ts').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "mid 2"').state // c5
+
+    state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'git merge far').state // c6 (parents: c2, c4)
+
+    const layout = computeGraphLayout(state)
+    const nodeById = Object.fromEntries(layout.nodes.map((n) => [n.id, n]))
+    // Edge (c3 -> c5) and edge (c4 -> c6) must NOT cross!
+    const c3 = nodeById['c3']!
+    const c4 = nodeById['c4']!
+    const c5 = nodeById['c5']!
+    const c6 = nodeById['c6']!
+    const crosses = (c3.lane - c4.lane) * (c5.lane - c6.lane) < 0
+    expect(crosses).toBe(false)
+  })
+
+  it('handles dense 25-branch graphs with zero overlapping coordinates and strictly downward edges', () => {
+    let state = createInitialState()
+    for (let i = 1; i <= 25; i++) {
+      state = executeCommand(state, `git switch -c b${i} c1`).state
+      state = executeCommand(state, `touch f${i}.ts`).state
+      state = executeCommand(state, 'git add .').state
+      state = executeCommand(state, `git commit -m "branch ${i}"`).state
+    }
+    state = executeCommand(state, 'git switch main').state
+    for (const i of [5, 12, 20, 25]) {
+      state = executeCommand(state, `git merge b${i}`).state
+    }
+
+    const layout = computeGraphLayout(state)
+    const coords = new Set(layout.nodes.map((n) => `${n.x},${n.y}`))
+    expect(coords.size).toBe(layout.nodes.length)
+
+    const nodeById = Object.fromEntries(layout.nodes.map((n) => [n.id, n]))
+    for (const edge of layout.edges) {
+      if (edge.isCopyLink) continue
+      expect(nodeById[edge.fromId]!.y).toBeLessThan(nodeById[edge.toId]!.y)
+    }
+  })
 })
