@@ -115,4 +115,49 @@ test.describe('GitGraph Playground Real-Browser E2E', () => {
       expect(overflow).toBe(false)
     }
   })
+
+  test('local git merge conflict + Cheatsheet Run + multi-user git clone & git fetch + git merge origin/main', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gitgraph-tour-seen', '1')
+    })
+    await page.goto('')
+
+    // Use Cheatsheet Run button for git init
+    await page.getByRole('button', { name: 'Cheatsheet' }).click()
+    await page.getByRole('button', { name: 'Run', exact: true }).first().click()
+    await expect(page.getByText('Repository Initialized (main)')).toBeVisible()
+
+    // Local git merge conflict between feat and main
+    await runTerminal(page, 'touch app.ts "base"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "base"')
+    await runTerminal(page, 'git switch -c feat')
+    await runTerminal(page, 'edit app.ts "feat-v1"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "feat"')
+    await runTerminal(page, 'git switch main')
+    await runTerminal(page, 'edit app.ts "main-v1"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "main"')
+    await runTerminal(page, 'git merge feat')
+
+    await expect(page.getByText('Merge Conflict Detected')).toBeVisible()
+    await page.getByRole('button', { name: 'Accept Current' }).click()
+    await expect(page.getByText('Merge Conflict Detected')).not.toBeVisible()
+    await runTerminal(page, 'git push')
+
+    // Bob clones via terminal command, pushes new commit, Alice runs git fetch + git merge origin/main
+    await page.getByRole('button', { name: 'Add User' }).click()
+    await runTerminal(page, 'git clone https://github.com/alice/playground.git')
+    await runTerminal(page, 'touch bob-feature.ts "bob"')
+    await runTerminal(page, 'git add .')
+    await runTerminal(page, 'git commit -m "bob commit"')
+    await runTerminal(page, 'git push')
+
+    await page.getByRole('button', { name: 'Alice', exact: true }).click()
+    await runTerminal(page, 'git fetch')
+    await expect(page.locator('svg.w-full')).toContainText('origin/main')
+    await runTerminal(page, 'git merge origin/main')
+    await expect(page.getByText('bob-feature.ts (tracked)')).toBeVisible()
+  })
 })
