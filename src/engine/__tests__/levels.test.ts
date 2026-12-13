@@ -21,4 +21,36 @@ describe('Guided Levels', () => {
     state = executeCommand(state, 'git reset --hard c2').state
     expect(level.checkGoal(state)).toBe(true)
   })
+
+  it('completes "cherry-pick-fix" level with git cherry-pick', () => {
+    const level = LEVELS.find((l) => l.id === 'cherry-pick-fix')!
+    expect(level).toBeDefined()
+    let state = level.initialState()
+    expect(level.checkGoal(state)).toBe(false)
+
+    state = executeCommand(state, 'git cherry-pick c3').state
+    expect(level.checkGoal(state)).toBe(true)
+  })
+
+  it('completes "revert-commit" level with git revert', () => {
+    const level = LEVELS.find((l) => l.id === 'revert-commit')!
+    expect(level).toBeDefined()
+    let state = level.initialState()
+    expect(level.checkGoal(state)).toBe(false)
+
+    state = executeCommand(state, 'git revert c2').state
+    expect(level.checkGoal(state)).toBe(true)
+  })
+
+  it('completes "stash-and-pop" level with git stash and git stash pop', () => {
+    const level = LEVELS.find((l) => l.id === 'stash-and-pop')!
+    expect(level).toBeDefined()
+    let state = level.initialState()
+    expect(level.checkGoal(state)).toBe(false)
+
+    state = executeCommand(state, 'git stash').state
+    state = executeCommand(state, 'git commit -m "urgent fix"').state
+    state = executeCommand(state, 'git stash pop').state
+    expect(level.checkGoal(state)).toBe(true)
+  })
 })

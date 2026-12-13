@@ -96,4 +96,66 @@ export const LEVELS: LevelDefinition[] = [
     },
     checkGoal: (state) => state.branches['main'] === 'c2',
   },
+  {
+    id: 'cherry-pick-fix',
+    title: '5. Cherry-Pick a Bugfix',
+    difficulty: 'Intermediate',
+    description: 'Copy a single commit from another branch without merging the whole branch.',
+    goalDescription: 'Copy commit c3 from "hotfix" onto "main" using git cherry-pick.',
+    hints: ['Make sure you are on main', 'git cherry-pick c3'],
+    initialState: () => {
+      let s = createInitialState()
+      s = executeCommand(s, 'git switch -c hotfix').state
+      s = executeCommand(s, 'git commit -m "wip experiment"').state
+      s = executeCommand(s, 'git commit -m "critical bugfix"').state
+      s = executeCommand(s, 'git switch main').state
+      return s
+    },
+    checkGoal: (state) => {
+      const mainTip = state.branches['main']
+      if (!mainTip || mainTip === 'c1') return false
+      return state.commits[mainTip]?.copiedFromId === 'c3'
+    },
+  },
+  {
+    id: 'revert-commit',
+    title: '6. Safely Revert a Commit',
+    difficulty: 'Intermediate',
+    description: 'Undo a bad commit on a shared branch by creating a new inverse commit.',
+    goalDescription: 'Revert commit c2 on "main" without rewriting history.',
+    hints: ['git revert c2'],
+    initialState: () => {
+      let s = createInitialState()
+      s = executeCommand(s, 'git commit -m "buggy change"').state
+      return s
+    },
+    checkGoal: (state) => {
+      const mainTip = state.branches['main']
+      if (!mainTip || mainTip === 'c2') return false
+      const tip = state.commits[mainTip]
+      return Boolean(tip && tip.parentIds[0] === 'c2' && tip.message.toLowerCase().includes('revert'))
+    },
+  },
+  {
+    id: 'stash-and-pop',
+    title: '7. Stash & Pop Work-in-Progress',
+    difficulty: 'Intermediate',
+    description: 'Temporarily shelve uncommitted changes, make an urgent commit, then restore your work.',
+    goalDescription: 'Stash wip.ts, commit an urgent fix on "main", then pop your stash back.',
+    hints: ['git stash', 'git commit -m "urgent fix"', 'git stash pop'],
+    initialState: () => {
+      let s = createInitialState()
+      s = executeCommand(s, 'touch wip.ts').state
+      return s
+    },
+    checkGoal: (state) => {
+      const mainTip = state.branches['main']
+      return Boolean(
+        mainTip &&
+          mainTip !== 'c1' &&
+          state.stash.length === 0 &&
+          'wip.ts' in state.workingTree,
+      )
+    },
+  },
 ]
