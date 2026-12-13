@@ -83,19 +83,33 @@ describe('GraphCanvas', () => {
     expect(wrapper.emitted('run')).toEqual([['git init']])
   })
 
-  it('renders initialized empty state and emits initial commit on click', async () => {
+  it('renders initialized empty state with 3-step guided flow (touch -> add -> commit)', async () => {
     const wrapper = mount(GraphCanvas, {
       props: {
         layout: makeLayout([]),
         initialized: true,
+        hasWorkingFiles: false,
+        hasStagedFiles: false,
       },
     })
 
     expect(wrapper.text()).toContain('Repository Initialized (main)')
+    const touchBtn = wrapper.findAll('button').find((b) => b.text().includes('touch README.md'))
+    expect(touchBtn).toBeDefined()
+    await touchBtn!.trigger('click')
+    expect(wrapper.emitted('run')?.[0]).toEqual(['touch README.md'])
+
+    await wrapper.setProps({ hasWorkingFiles: true, hasStagedFiles: false })
+    const addBtn = wrapper.findAll('button').find((b) => b.text().includes('git add .'))
+    expect(addBtn).toBeDefined()
+    await addBtn!.trigger('click')
+    expect(wrapper.emitted('run')?.[1]).toEqual(['git add .'])
+
+    await wrapper.setProps({ hasWorkingFiles: true, hasStagedFiles: true })
     const commitBtn = wrapper.findAll('button').find((b) => b.text().includes('Make First Commit'))
     expect(commitBtn).toBeDefined()
     await commitBtn!.trigger('click')
-    expect(wrapper.emitted('run')).toEqual([['git commit -m "Initial commit"']])
+    expect(wrapper.emitted('run')?.[2]).toEqual(['git commit -m "Initial commit"'])
   })
 
   it('updates zoom percentage with zoom in, zoom out, and reset buttons', async () => {

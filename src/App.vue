@@ -213,6 +213,8 @@ function dismissError() {
             :commits="state.commits"
             :repo-url="activeUser.repoUrl"
             :clone-targets="availableRepos"
+            :has-working-files="Object.keys(state.workingTree).length > 0"
+            :has-staged-files="Object.keys(state.stagingArea).length > 0"
             @run="run"
           />
         </div>

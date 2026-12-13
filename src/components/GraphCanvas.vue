@@ -11,6 +11,8 @@ const props = defineProps<{
   commits?: Record<string, CommitNode>
   repoUrl?: string
   cloneTargets?: { ownerName: string; url: string }[]
+  hasWorkingFiles?: boolean
+  hasStagedFiles?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -104,9 +106,13 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
         </h2>
         <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
           {{
-            initialized
-              ? 'Your empty repo is ready on branch main. Make your first commit to see c1 appear on the graph.'
-              : 'No Git repository exists yet. Initialize one to create HEAD and the main branch.'
+            !initialized
+              ? 'No Git repository exists yet. Initialize one to create HEAD and the main branch.'
+              : hasStagedFiles
+                ? 'Your changes are staged and ready! Make your first commit to see c1 appear on the graph.'
+                : hasWorkingFiles
+                  ? 'You have an untracked file in the working tree. Stage it with git add before making your first commit.'
+                  : 'Your empty repo is ready on branch main. Create a file in the working tree first, then stage and commit it.'
           }}
         </p>
         <button
@@ -135,7 +141,23 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
           </div>
         </div>
         <button
-          v-else-if="initialized"
+          v-else-if="initialized && !hasWorkingFiles && !hasStagedFiles"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+          @click="emit('run', 'touch README.md')"
+        >
+          Create File (touch README.md)
+        </button>
+        <button
+          v-else-if="initialized && hasWorkingFiles && !hasStagedFiles"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+          @click="emit('run', 'git add .')"
+        >
+          Stage Files (git add .)
+        </button>
+        <button
+          v-else-if="initialized && hasStagedFiles"
           type="button"
           class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
           @click="emit('run', 'git commit -m &quot;Initial commit&quot;')"
