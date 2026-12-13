@@ -17,6 +17,64 @@ function isAncestor(state: RepoState, ancestorId: string, descendantId: string):
   return false
 }
 
+export function applyMergeOrConflict(
+  next: RepoState,
+  headId: string,
+  targetId: string,
+  targetRef: string,
+  commandLabel: string,
+): CommandResult {
+  const headTree = next.commits[headId]?.tree ?? {}
+  const targetTree = next.commits[targetId]?.tree ?? {}
+  const conflictingFiles = Object.keys(targetTree).filter(
+    (f) => f in headTree && f !== 'README.md',
+  )
+
+  if (conflictingFiles.length > 0) {
+    next.pendingConflict = {
+      targetRef,
+      targetId,
+      files: conflictingFiles,
+    }
+    return {
+      ok: true,
+      state: next,
+      explanation: `Merge conflict in ${conflictingFiles.join(', ')}! Resolve the conflict to complete the merge.`,
+    }
+  }
+
+  const mergeId = `c${next.nextCommitNum}`
+  next.nextCommitNum += 1
+  next.commits[mergeId] = {
+    id: mergeId,
+    message: `Merge ${targetRef} into ${next.head.type === 'branch' ? next.head.ref : 'HEAD'}`,
+    parentIds: headId ? [headId, targetId] : [targetId],
+    timestamp: Date.now(),
+    tree: { ...headTree, ...targetTree },
+  }
+  next.commitOrder.push(mergeId)
+
+  if (next.head.type === 'branch') {
+    next.branches[next.head.ref] = mergeId
+  } else {
+    next.head = { type: 'detached', commitId: mergeId }
+  }
+
+  next.reflog.push({
+    id: `r${next.reflog.length + 1}`,
+    headBefore: headId,
+    headAfter: mergeId,
+    command: commandLabel,
+    description: `Created 3-way merge commit ${mergeId}`,
+  })
+
+  return {
+    ok: true,
+    state: next,
+    explanation: `Created 3-way merge commit ${mergeId} combining ${headId || 'empty'} and ${targetId} (${targetRef}).`,
+  }
+}
+
 export function handleMerge(state: RepoState, parsed: ParsedCommand): CommandResult {
   const targetRef = parsed.args[0]
   if (!targetRef) {
@@ -55,55 +113,7 @@ export function handleMerge(state: RepoState, parsed: ParsedCommand): CommandRes
     }
   }
 
-  const headTree = next.commits[headId]?.tree ?? {}
-  const targetTree = next.commits[targetId]?.tree ?? {}
-  const conflictingFiles = Object.keys(targetTree).filter(
-    (f) => f in headTree && f !== 'README.md',
-  )
-
-  if (conflictingFiles.length > 0) {
-    next.pendingConflict = {
-      targetRef,
-      targetId,
-      files: conflictingFiles,
-    }
-    return {
-      ok: true,
-      state: next,
-      explanation: `Merge conflict in ${conflictingFiles.join(', ')}! Resolve the conflict to complete the merge.`,
-    }
-  }
-
-  const mergeId = `c${next.nextCommitNum}`
-  next.nextCommitNum += 1
-  next.commits[mergeId] = {
-    id: mergeId,
-    message: `Merge ${targetRef} into ${next.head.type === 'branch' ? next.head.ref : 'HEAD'}`,
-    parentIds: [headId, targetId],
-    timestamp: Date.now(),
-    tree: { ...(next.commits[headId]?.tree ?? {}), ...(next.commits[targetId]?.tree ?? {}) },
-  }
-  next.commitOrder.push(mergeId)
-
-  if (next.head.type === 'branch') {
-    next.branches[next.head.ref] = mergeId
-  } else {
-    next.head = { type: 'detached', commitId: mergeId }
-  }
-
-  next.reflog.push({
-    id: `r${next.reflog.length + 1}`,
-    headBefore: headId,
-    headAfter: mergeId,
-    command: `git merge ${targetRef}`,
-    description: `Created 3-way merge commit ${mergeId}`,
-  })
-
-  return {
-    ok: true,
-    state: next,
-    explanation: `Created 3-way merge commit ${mergeId} combining ${headId} and ${targetId} (${targetRef}).`,
-  }
+  return applyMergeOrConflict(next, headId, targetId, targetRef, `git merge ${targetRef}`)
 }
 
 export function resolveMergeConflict(

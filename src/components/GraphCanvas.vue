@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ZoomIn, ZoomOut, Maximize2, GitBranch, GitCommit, X } from 'lucide-vue-next'
 import type { GraphLayout } from '../composables/useGraphLayout'
 import type { CommitNode } from '../engine/types'
@@ -20,6 +20,17 @@ const selectedCommitId = ref<string | null>(null)
 const selectedCommit = computed(() =>
   selectedCommitId.value && props.commits ? props.commits[selectedCommitId.value] ?? null : null,
 )
+
+watch(
+  () => props.repoUrl,
+  () => {
+    selectedCommitId.value = null
+  },
+)
+
+function pillWidth(label: string): number {
+  return Math.max(64, label.length * 7.5 + 16)
+}
 
 const zoom = ref(1)
 const LANE_COLORS = ['#22C55E', '#38BDF8', '#A78BFA', '#F59E0B', '#EC4899']
@@ -253,9 +264,9 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
         <!-- Branch Pills & HEAD -->
         <g v-for="(branch, idx) in node.branches" :key="branch" :transform="`translate(${-78}, ${-idx * 24})`">
           <rect
-            x="-42"
+            :x="-pillWidth(branch) / 2"
             y="-10"
-            width="84"
+            :width="pillWidth(branch)"
             height="20"
             rx="6"
             :fill="branch.startsWith('origin/') ? '#A855F7' : branch === 'main' ? '#22C55E' : '#38BDF8'"

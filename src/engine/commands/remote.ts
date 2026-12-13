@@ -1,5 +1,6 @@
-import { cloneState, getHeadCommitId } from '../store'
+import { cloneState } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
+import { applyMergeOrConflict } from './merge'
 
 function isAncestor(state: RepoState, ancestorId: string, descendantId: string): boolean {
   const visited = new Set<string>()
@@ -101,31 +102,7 @@ export function handlePull(state: RepoState): CommandResult {
     }
   }
 
-  const mergeId = `c${next.nextCommitNum}`
-  next.nextCommitNum += 1
-  next.commits[mergeId] = {
-    id: mergeId,
-    message: `Merge origin/${branch} into ${branch}`,
-    parentIds: localTip ? [localTip, remoteTip] : [remoteTip],
-    timestamp: Date.now(),
-    tree: { ...(next.commits[localTip ?? '']?.tree ?? {}), ...(next.commits[remoteTip]?.tree ?? {}) },
-  }
-  next.commitOrder.push(mergeId)
-  next.branches[branch] = mergeId
-
-  next.reflog.push({
-    id: `r${next.reflog.length + 1}`,
-    headBefore: getHeadCommitId(state),
-    headAfter: mergeId,
-    command: 'git pull',
-    description: `Pulled and merged origin/${branch} into ${branch}`,
-  })
-
-  return {
-    ok: true,
-    state: next,
-    explanation: `Pulled origin/${branch} and created merge commit ${mergeId} combining your work with your teammate's.`,
-  }
+  return applyMergeOrConflict(next, localTip ?? '', remoteTip, `origin/${branch}`, 'git pull')
 }
 
 export function simulateTeammatePush(state: RepoState): CommandResult {

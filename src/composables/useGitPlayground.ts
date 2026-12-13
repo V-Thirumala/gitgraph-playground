@@ -31,6 +31,7 @@ const DEFAULT_NAMES = ['Alice', 'Bob', 'Charlie', 'Dave', 'Eve']
 export function useGitPlayground() {
   const sharedRemoteBranches = ref<Record<string, string>>({})
   const sharedRemoteCommits = ref<Record<string, CommitNode>>({})
+  const globalNextCommitNum = ref(1)
   let entryCounter = 1
   let userCounter = 1
 
@@ -69,15 +70,27 @@ export function useGitPlayground() {
     const u = activeUser.value
     const s = u.history[u.historyIndex]!
     const mergedCommits = { ...sharedRemoteCommits.value, ...s.commits }
-    const trackedIds = new Set(Object.values(s.trackingBranches))
+
+    // Walk full ancestor chain of trackingBranches so multi-commit remote pushes render completely
+    const visibleRemoteIds = new Set<string>()
+    const queue = Object.values(s.trackingBranches).filter(Boolean)
+    while (queue.length > 0) {
+      const id = queue.shift()!
+      if (visibleRemoteIds.has(id)) continue
+      visibleRemoteIds.add(id)
+      const c = mergedCommits[id]
+      if (c) queue.push(...c.parentIds)
+    }
+
     const extraOrder = Object.keys(sharedRemoteCommits.value).filter(
-      (id) => !s.commitOrder.includes(id) && (trackedIds.has(id) || id in s.commits),
+      (id) => !s.commitOrder.includes(id) && (visibleRemoteIds.has(id) || id in s.commits),
     )
     return {
       ...s,
       remoteBranches: { ...sharedRemoteBranches.value },
       commits: mergedCommits,
       commitOrder: [...s.commitOrder, ...extraOrder],
+      nextCommitNum: Math.max(s.nextCommitNum, globalNextCommitNum.value),
     }
   })
 
@@ -158,7 +171,8 @@ export function useGitPlayground() {
     })
 
     if (result.ok && result.state !== state.value) {
-      if (trimmed.startsWith('git push') || trimmed === 'git init') {
+      globalNextCommitNum.value = Math.max(globalNextCommitNum.value, result.state.nextCommitNum)
+      if (trimmed.startsWith('git push') || trimmed === 'git init' || trimmed.startsWith('git clone')) {
         sharedRemoteBranches.value = { ...sharedRemoteBranches.value, ...result.state.remoteBranches }
         sharedRemoteCommits.value = { ...sharedRemoteCommits.value, ...result.state.commits }
       }
@@ -186,6 +200,7 @@ export function useGitPlayground() {
   function resetPlayground(initialState?: RepoState) {
     sharedRemoteBranches.value = {}
     sharedRemoteCommits.value = {}
+    globalNextCommitNum.value = initialState?.nextCommitNum ?? 1
     users.value = [createSession('Alice', initialState)]
     activeUserId.value = users.value[0]!.id
   }
@@ -196,6 +211,7 @@ export function useGitPlayground() {
     u.lastExplanation = result.explanation
     u.lastCommandOk = result.ok
     if (result.ok) {
+      globalNextCommitNum.value = Math.max(globalNextCommitNum.value, result.state.nextCommitNum)
       u.history = [...u.history.slice(0, u.historyIndex + 1), result.state]
       u.historyIndex = u.history.length - 1
     }
@@ -209,6 +225,7 @@ export function useGitPlayground() {
     u.lastExplanation = result.explanation
     u.lastCommandOk = result.ok
     if (result.ok) {
+      globalNextCommitNum.value = Math.max(globalNextCommitNum.value, result.state.nextCommitNum)
       u.history = [...u.history.slice(0, u.historyIndex + 1), result.state]
       u.historyIndex = u.history.length - 1
     }

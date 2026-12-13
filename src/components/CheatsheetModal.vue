@@ -35,12 +35,24 @@ const SECTIONS = [
     items: [
       { cmd: 'git merge feat', desc: 'Combine feat into current branch (fast-forward or 3-way)' },
       { cmd: 'git rebase main', desc: 'Replay current branch commits on top of main' },
+      { cmd: 'git rebase -i main', desc: 'Interactive rebase (pick, reword, squash, drop commits)' },
       { cmd: 'git cherry-pick c2', desc: 'Copy a specific commit onto current HEAD' },
     ],
   },
   {
-    title: 'Undoing & Recovery',
+    title: 'Collaboration & Remote',
     items: [
+      { cmd: 'git clone https://github.com/alice/playground.git', desc: 'Clone an existing teammate repository' },
+      { cmd: 'git push', desc: 'Upload local commits to origin' },
+      { cmd: 'git fetch', desc: 'Download remote updates without merging' },
+      { cmd: 'git pull', desc: 'Fetch and merge remote updates into current branch' },
+    ],
+  },
+  {
+    title: 'Stashing, Undoing & Recovery',
+    items: [
+      { cmd: 'git stash', desc: 'Temporarily save dirty changes and clean Working Directory' },
+      { cmd: 'git stash pop', desc: 'Restore most recent stashed changes' },
       { cmd: 'git reset --soft HEAD~1', desc: 'Move branch back 1 commit, keep staged changes' },
       { cmd: 'git reset --hard HEAD~1', desc: 'Move branch back 1 commit, discard changes' },
       { cmd: 'git revert c2', desc: 'Create a new commit that undoes c2 safely' },
