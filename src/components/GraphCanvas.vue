@@ -254,7 +254,7 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
 
         <!-- Commit message -->
         <text
-          x="30"
+          x="38"
           dy="0.35em"
           class="text-sm font-medium fill-slate-700 dark:fill-slate-200 select-none"
         >
