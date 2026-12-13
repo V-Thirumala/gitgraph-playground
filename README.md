@@ -9,10 +9,12 @@ An open-source, 100% browser-based interactive Git & Branching Playground built 
 ## Features
 
 - **Start from Scratch:** Begins with an empty canvas (`git init`) so you watch `HEAD`, `main`, and `c1` come to life.
-- **Live SVG Commit Graph:** Pan/zoom DAG with branch pills, `HEAD` indicator, dimmed unreachable commits (`reflog`), and dashed copy links (`rebase` / `cherry-pick`).
-- **Working Tree & Staging Area:** Visualize `touch`, `edit`, `git add`, and `git reset --soft / --mixed / --hard`.
-- **Plain-English Explanations:** Every command shows a 1-sentence breakdown of what just happened.
-- **Interactive Cheatsheet & Graph Legend:** Built-in reference with 1-click **Run** buttons.
+- **Live SVG Commit Graph:** Pan/zoom DAG with branch pills, tags, `HEAD` indicator, dimmed unreachable commits (`reflog`), and dashed copy links (`rebase` / `cherry-pick`).
+- **Working Tree & Staging Area:** Visualize `touch`, `edit`, `rm`, `mv`, `.gitignore`, `git add`, `git diff`, and `git reset --soft / --mixed / --hard`.
+- **Advanced Git Workflows:** Supports `merge` (with interactive conflict resolution), `rebase` (including interactive rebase & conflict abort/resolve), `cherry-pick`, `stash`, `bisect`, and `reflog`.
+- **Multi-User Collaboration:** Simulate teammates (e.g., Alice & Bob) with `git clone`, `fetch`, `pull`, and `push` against a shared `origin`.
+- **Guided Challenges & Visual Learner Mode:** Step-by-step levels with hints, goal detection, and action-first buttons alongside the full CLI terminal.
+- **Plain-English Explanations & Cheatsheet:** Every command shows a 1-sentence breakdown, plus a built-in cheatsheet with 1-click **Run** buttons and a spotlight tour.
 - **Dark & Light Mode:** Toggleable theme with `localStorage` persistence.
 
 ## Tech Stack
@@ -20,7 +22,7 @@ An open-source, 100% browser-based interactive Git & Branching Playground built 
 - **Vue 3** (Composition API, `<script setup lang="ts">`)
 - **Vite** + **TypeScript**
 - **Tailwind CSS**
-- **Vitest** (unit tests for the pure-TS Git engine)
+- **Vitest** (unit & component tests) + **Playwright** (E2E tests)
 - **Lucide Icons** (`lucide-vue-next`)
 
 ## Local Setup
@@ -30,10 +32,12 @@ npm install
 npm run dev
 ```
 
-### Run Tests & Build
+### Run Tests, Typecheck & Build
 
 ```bash
-npx vitest run
+npm test
+npm run test:e2e
+npm run typecheck
 npm run build
 ```
 
