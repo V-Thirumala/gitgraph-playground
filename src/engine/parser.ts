@@ -71,14 +71,14 @@ export function parseCommand(raw: string): ParsedCommand | null {
       const key = tok.slice(1)
       if (key.length > 1) {
         for (const ch of key) {
-          if (ch === 'm' && i + 1 < tokens.length) {
+          if ((ch === 'm' || ch === 'n') && i + 1 < tokens.length) {
             flags[ch] = tokens[i + 1]!
             i += 1
           } else {
             flags[ch] = true
           }
         }
-      } else if (key === 'm' && i + 1 < tokens.length) {
+      } else if ((key === 'm' || key === 'n') && i + 1 < tokens.length) {
         flags[key] = tokens[i + 1]!
         i += 1
       } else {

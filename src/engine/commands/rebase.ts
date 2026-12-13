@@ -14,7 +14,109 @@ function collectAncestors(state: RepoState, startId: string): Set<string> {
   return visited
 }
 
+function findRebaseConflicts(state: RepoState, currentTipId: string, origId: string): string[] {
+  const tipTree = state.commits[currentTipId]?.tree ?? {}
+  const orig = state.commits[origId]
+  if (!orig) return []
+  const origParentTree = orig.parentIds[0] ? (state.commits[orig.parentIds[0]]?.tree ?? {}) : {}
+
+  return Object.keys(orig.tree).filter((f) => {
+    if (!(f in tipTree)) return false
+    const changedInOrig = !(f in origParentTree) || orig.tree[f] !== origParentTree[f]
+    const changedInTip = !(f in origParentTree) || tipTree[f] !== origParentTree[f]
+    return changedInOrig && changedInTip && tipTree[f] !== orig.tree[f]
+  })
+}
+
+function replayCommit(next: RepoState, currentTip: string, origId: string): string {
+  const orig = next.commits[origId]!
+  const newId = `c${next.nextCommitNum}`
+  next.nextCommitNum += 1
+  next.commits[newId] = {
+    id: newId,
+    message: orig.message,
+    parentIds: [currentTip],
+    timestamp: Date.now(),
+    tree: { ...(next.commits[currentTip]?.tree ?? {}), ...orig.tree },
+    ...(orig.contents || next.commits[currentTip]?.contents
+      ? { contents: { ...(next.commits[currentTip]?.contents ?? {}), ...(orig.contents ?? {}) } }
+      : {}),
+    copiedFromId: origId,
+  }
+  next.commitOrder.push(newId)
+  return newId
+}
+
 export function handleRebase(state: RepoState, parsed: ParsedCommand): CommandResult {
+  if (parsed.flags.abort) {
+    const pending = state.pendingRebaseConflict
+    if (!pending) {
+      return { ok: false, state, explanation: 'No rebase in progress.', error: 'fatal: No rebase in progress?' }
+    }
+    const next = cloneState(state)
+    if (next.head.type === 'branch') {
+      next.branches[next.head.ref] = pending.originalHead
+    } else {
+      next.head = { type: 'detached', commitId: pending.originalHead }
+    }
+    delete next.pendingRebaseConflict
+    syncWorkingTreeToCommit(next, pending.originalHead)
+    return {
+      ok: true,
+      state: next,
+      explanation: `Aborted rebase and restored HEAD to ${pending.originalHead}.`,
+    }
+  }
+
+  if (parsed.flags.continue) {
+    const pending = state.pendingRebaseConflict
+    if (!pending) {
+      return { ok: false, state, explanation: 'No rebase in progress.', error: 'fatal: No rebase in progress?' }
+    }
+    const next = cloneState(state)
+    let currentTip = replayCommit(next, pending.currentTip, pending.pausedCommitId)
+    for (let i = 0; i < pending.remainingIds.length; i++) {
+      const nextOrigId = pending.remainingIds[i]!
+      const conflicts = findRebaseConflicts(next, currentTip, nextOrigId)
+      if (conflicts.length > 0) {
+        next.pendingRebaseConflict = {
+          targetRef: pending.targetRef,
+          currentTip,
+          pausedCommitId: nextOrigId,
+          remainingIds: pending.remainingIds.slice(i + 1),
+          conflictFiles: conflicts,
+          originalHead: pending.originalHead,
+        }
+        return {
+          ok: true,
+          state: next,
+          explanation: `Rebase conflict in ${conflicts.join(', ')}! Run "git rebase --continue" or "git rebase --abort".`,
+        }
+      }
+      currentTip = replayCommit(next, currentTip, nextOrigId)
+    }
+
+    delete next.pendingRebaseConflict
+    if (next.head.type === 'branch') {
+      next.branches[next.head.ref] = currentTip
+    } else {
+      next.head = { type: 'detached', commitId: currentTip }
+    }
+    syncWorkingTreeToCommit(next, currentTip)
+    next.reflog.push({
+      id: `r${next.reflog.length + 1}`,
+      headBefore: pending.originalHead,
+      headAfter: currentTip,
+      command: `git rebase --continue`,
+      description: `Completed rebase onto ${pending.targetRef}`,
+    })
+    return {
+      ok: true,
+      state: next,
+      explanation: `Completed rebase onto ${pending.targetRef}.`,
+    }
+  }
+
   const targetRef = parsed.args[0]
   if (!targetRef) {
     return { ok: false, state, explanation: 'Specify a target branch to rebase onto.', error: 'usage: git rebase <branch>' }
@@ -42,20 +144,25 @@ export function handleRebase(state: RepoState, parsed: ParsedCommand): CommandRe
   const next = cloneState(state)
   let currentTip = targetId
 
-  for (const origId of toReplay) {
-    const orig = next.commits[origId]!
-    const newId = `c${next.nextCommitNum}`
-    next.nextCommitNum += 1
-    next.commits[newId] = {
-      id: newId,
-      message: orig.message,
-      parentIds: [currentTip],
-      timestamp: Date.now(),
-      tree: { ...orig.tree },
-      copiedFromId: origId,
+  for (let i = 0; i < toReplay.length; i++) {
+    const origId = toReplay[i]!
+    const conflicts = findRebaseConflicts(next, currentTip, origId)
+    if (conflicts.length > 0) {
+      next.pendingRebaseConflict = {
+        targetRef,
+        currentTip,
+        pausedCommitId: origId,
+        remainingIds: toReplay.slice(i + 1),
+        conflictFiles: conflicts,
+        originalHead: headId,
+      }
+      return {
+        ok: true,
+        state: next,
+        explanation: `Rebase paused due to conflict in ${conflicts.join(', ')}. Run "git rebase --continue" or "git rebase --abort".`,
+      }
     }
-    next.commitOrder.push(newId)
-    currentTip = newId
+    currentTip = replayCommit(next, currentTip, origId)
   }
 
   if (next.head.type === 'branch') {

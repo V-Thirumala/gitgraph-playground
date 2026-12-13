@@ -65,10 +65,19 @@ export function applyMergeOrConflict(
   })
 
   if (conflictingFiles.length > 0) {
+    const headContents = next.commits[headId]?.contents ?? {}
+    const targetContents = next.commits[targetId]?.contents ?? {}
+    const previews: Record<string, string> = {}
+    for (const f of conflictingFiles) {
+      const ours = headContents[f] ?? `// ${f} (HEAD)`
+      const theirs = targetContents[f] ?? `// ${f} (${targetRef})`
+      previews[f] = `<<<<<<< HEAD\n${ours}\n=======\n${theirs}\n>>>>>>> ${targetRef}`
+    }
     next.pendingConflict = {
       targetRef,
       targetId,
       files: conflictingFiles,
+      previews,
     }
     return {
       ok: true,
@@ -168,6 +177,22 @@ export function resolveMergeConflict(
 
   const headTree = next.commits[headId]?.tree ?? {}
   const targetTree = next.commits[conflict.targetId]?.tree ?? {}
+  const headContents = next.commits[headId]?.contents ?? {}
+  const targetContents = next.commits[conflict.targetId]?.contents ?? {}
+  const mergedContents: Record<string, string> =
+    strategy === 'ours'
+      ? { ...targetContents, ...headContents }
+      : strategy === 'theirs'
+        ? { ...headContents, ...targetContents }
+        : {
+            ...headContents,
+            ...targetContents,
+            ...Object.fromEntries(
+              conflict.files
+                .filter((f) => headContents[f] !== undefined || targetContents[f] !== undefined)
+                .map((f) => [f, `${headContents[f] ?? ''}\n${targetContents[f] ?? ''}`.trim()]),
+            ),
+          }
   const mergedTree: Record<string, string> =
     strategy === 'ours'
       ? { ...targetTree, ...headTree }
@@ -185,6 +210,7 @@ export function resolveMergeConflict(
     parentIds: [headId, conflict.targetId],
     timestamp: Date.now(),
     tree: mergedTree,
+    ...(Object.keys(mergedContents).length > 0 ? { contents: mergedContents } : {}),
   }
   next.commitOrder.push(mergeId)
   delete next.pendingConflict

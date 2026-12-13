@@ -5,6 +5,7 @@ import App from '../../App.vue'
 
 describe('App Multi-User End-to-End Integration', () => {
   beforeEach(() => {
+    localStorage.clear()
     localStorage.setItem('gitgraph-tour-seen', '1')
   })
 

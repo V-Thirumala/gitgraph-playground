@@ -6,6 +6,7 @@ export interface CommitNode {
   parentIds: string[]
   timestamp: number
   tree: Record<string, string>
+  contents?: Record<string, string>
   copiedFromId?: string
 }
 
@@ -25,7 +26,9 @@ export interface StashEntry {
   id: string
   message: string
   workingTree: Record<string, FileStatus>
+  workingContents?: Record<string, string>
   stagingArea: Record<string, string>
+  stagedContents?: Record<string, string>
 }
 
 export interface RepoState {
@@ -33,11 +36,14 @@ export interface RepoState {
   commits: Record<string, CommitNode>
   commitOrder: string[]
   branches: Record<string, string>
+  tags?: Record<string, string>
   remoteBranches: Record<string, string>
   trackingBranches: Record<string, string>
   head: HeadState
   workingTree: Record<string, FileStatus>
+  workingContents?: Record<string, string>
   stagingArea: Record<string, string>
+  stagedContents?: Record<string, string>
   ignorePatterns?: string[]
   stash: StashEntry[]
   reflog: ReflogEntry[]
@@ -46,6 +52,15 @@ export interface RepoState {
     targetRef: string
     targetId: string
     files: string[]
+    previews?: Record<string, string>
+  }
+  pendingRebaseConflict?: {
+    targetRef: string
+    currentTip: string
+    pausedCommitId: string
+    remainingIds: string[]
+    conflictFiles: string[]
+    originalHead: string
   }
 }
 

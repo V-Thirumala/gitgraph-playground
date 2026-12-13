@@ -5,6 +5,7 @@ defineProps<{
   open: boolean
   files: string[]
   targetRef: string
+  previews?: Record<string, string>
 }>()
 
 const emit = defineEmits<{
@@ -35,6 +36,14 @@ const emit = defineEmits<{
           >
             {{ file }}
           </span>
+        </div>
+
+        <div v-if="previews && Object.keys(previews).length > 0" class="space-y-2 max-h-40 overflow-y-auto">
+          <pre
+            v-for="file in files"
+            :key="`preview-${file}`"
+            class="p-2 rounded-lg text-[11px] font-mono bg-slate-900 text-slate-100 border border-slate-700 overflow-x-auto whitespace-pre-wrap"
+          >{{ previews[file] }}</pre>
         </div>
 
         <div class="grid grid-cols-3 gap-2 pt-2">

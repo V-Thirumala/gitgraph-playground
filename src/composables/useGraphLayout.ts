@@ -11,6 +11,7 @@ export interface LayoutNode {
   isReachable: boolean
   isHead: boolean
   branches: string[]
+  tags?: string[]
   copiedFromId?: string
 }
 
@@ -49,6 +50,12 @@ export function computeGraphLayout(state: RepoState): GraphLayout {
     branchMap[commitId]!.push(remoteName)
   }
 
+  const tagMap: Record<string, string[]> = {}
+  for (const [tagName, commitId] of Object.entries(state.tags ?? {})) {
+    if (!tagMap[commitId]) tagMap[commitId] = []
+    tagMap[commitId]!.push(tagName)
+  }
+
   const laneByCommit: Record<string, number> = {}
   const rowByCommit: Record<string, number> = {}
   const occupiedRowsByLane: Record<number, Set<number>> = {}
@@ -62,7 +69,10 @@ export function computeGraphLayout(state: RepoState): GraphLayout {
 
     const parentId = commit.parentIds[0]
     let lane = parentId !== undefined && laneByCommit[parentId] !== undefined ? laneByCommit[parentId]! : 0
-    const row = parentId !== undefined && rowByCommit[parentId] !== undefined ? rowByCommit[parentId]! + 1 : 0
+    const parentRows = commit.parentIds
+      .map((pid) => rowByCommit[pid])
+      .filter((r): r is number => r !== undefined)
+    const row = parentRows.length > 0 ? Math.max(...parentRows) + 1 : 0
 
     while (occupiedRowsByLane[lane]?.has(row)) {
       lane += 1
@@ -98,6 +108,7 @@ export function computeGraphLayout(state: RepoState): GraphLayout {
       isReachable: reachable.has(id),
       isHead: id === headCommitId,
       branches: branchMap[id] ?? [],
+      tags: tagMap[id] ?? [],
       copiedFromId: commit.copiedFromId,
     })
   }

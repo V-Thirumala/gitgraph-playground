@@ -251,6 +251,7 @@ function dismissError() {
       :open="Boolean(state.pendingConflict)"
       :files="state.pendingConflict?.files ?? []"
       :target-ref="state.pendingConflict?.targetRef ?? ''"
+      :previews="state.pendingConflict?.previews"
       @resolve="resolveConflict"
     />
     <InteractiveRebaseModal

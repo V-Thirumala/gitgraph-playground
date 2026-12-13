@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { executeCommand } from '../engine/commands'
 import { resolveMergeConflict } from '../engine/commands/merge'
 import { applyInteractiveRebase, getRebasePlan, type InteractiveRebaseItem } from '../engine/commands/rebase'
@@ -28,13 +28,36 @@ export interface UserSession {
 }
 
 const DEFAULT_NAMES = ['Alice', 'Bob', 'Charlie', 'Dave', 'Eve']
+const STORAGE_KEY = 'gitgraph-playground-state'
+
+interface PersistedPlayground {
+  users: UserSession[]
+  activeUserId: string
+  sharedRemoteBranches: Record<string, string>
+  sharedRemoteCommits: Record<string, CommitNode>
+  globalNextCommitNum: number
+}
+
+function loadPersistedState(): PersistedPlayground | null {
+  if (typeof localStorage === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as PersistedPlayground
+    if (!Array.isArray(parsed.users) || parsed.users.length === 0) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
 
 export function useGitPlayground() {
-  const sharedRemoteBranches = ref<Record<string, string>>({})
-  const sharedRemoteCommits = ref<Record<string, CommitNode>>({})
-  const globalNextCommitNum = ref(1)
+  const saved = loadPersistedState()
+  const sharedRemoteBranches = ref<Record<string, string>>(saved?.sharedRemoteBranches ?? {})
+  const sharedRemoteCommits = ref<Record<string, CommitNode>>(saved?.sharedRemoteCommits ?? {})
+  const globalNextCommitNum = ref(saved?.globalNextCommitNum ?? 1)
   let entryCounter = 1
-  let userCounter = 1
+  let userCounter = (saved?.users.length ?? 0) + 1
 
   function createSession(name: string, initial?: RepoState): UserSession {
     const startState = initial ?? createEmptyState()
@@ -51,8 +74,30 @@ export function useGitPlayground() {
     }
   }
 
-  const users = ref<UserSession[]>([createSession('Alice')])
-  const activeUserId = ref(users.value[0]!.id)
+  const users = ref<UserSession[]>(saved?.users ?? [createSession('Alice')])
+  const activeUserId = ref(saved?.activeUserId ?? users.value[0]!.id)
+
+  function persistState() {
+    if (typeof localStorage === 'undefined') return
+    try {
+      const payload: PersistedPlayground = {
+        users: users.value,
+        activeUserId: activeUserId.value,
+        sharedRemoteBranches: sharedRemoteBranches.value,
+        sharedRemoteCommits: sharedRemoteCommits.value,
+        globalNextCommitNum: globalNextCommitNum.value,
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  watch(
+    [users, activeUserId, sharedRemoteBranches, sharedRemoteCommits, globalNextCommitNum],
+    persistState,
+    { deep: true, flush: 'sync' },
+  )
 
   const activeUser = computed(
     () => users.value.find((u) => u.id === activeUserId.value) ?? users.value[0]!,
@@ -221,6 +266,13 @@ export function useGitPlayground() {
     globalNextCommitNum.value = initialState?.nextCommitNum ?? 1
     users.value = [createSession('Alice', initialState)]
     activeUserId.value = users.value[0]!.id
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem(STORAGE_KEY)
+      } catch {
+        // ignore
+      }
+    }
   }
 
   function resolveConflict(strategy: 'ours' | 'theirs' | 'both') {

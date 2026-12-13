@@ -336,6 +336,29 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
             HEAD
           </text>
         </g>
+
+        <!-- Tag Pills -->
+        <g
+          v-for="(tag, tIdx) in node.tags ?? []"
+          :key="`tag-${tag}`"
+          :transform="`translate(0, ${42 + (node.branches.length + (node.isHead ? 1 : 0) + tIdx) * 24})`"
+        >
+          <rect
+            :x="-pillWidth(tag) / 2"
+            y="-10"
+            :width="pillWidth(tag)"
+            height="20"
+            rx="6"
+            fill="#F43F5E"
+          />
+          <text
+            text-anchor="middle"
+            dy="0.32em"
+            class="font-mono text-[11px] font-bold fill-white select-none"
+          >
+            {{ tag }}
+          </text>
+        </g>
       </g>
     </svg>
   </div>

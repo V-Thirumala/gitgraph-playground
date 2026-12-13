@@ -64,11 +64,16 @@ export function handleCommit(state: RepoState, parsed: ParsedCommand): CommandRe
     : (headCommitId ? [headCommitId] : [])
 
   const newTree = { ...(parentCommit?.tree ?? {}) }
+  const newContents = { ...(parentCommit?.contents ?? {}) }
   for (const [file, stagedStatus] of Object.entries(next.stagingArea)) {
     if (stagedStatus === 'deleted') {
       delete newTree[file]
+      delete newContents[file]
     } else {
       newTree[file] = newId
+      if (next.stagedContents?.[file] !== undefined) {
+        newContents[file] = next.stagedContents[file]!
+      }
     }
   }
 
@@ -78,10 +83,12 @@ export function handleCommit(state: RepoState, parsed: ParsedCommand): CommandRe
     parentIds,
     timestamp: Date.now(),
     tree: newTree,
+    ...(Object.keys(newContents).length > 0 ? { contents: newContents } : {}),
     ...(isAmend ? { copiedFromId: headCommitId } : {}),
   }
   next.commitOrder.push(newId)
   next.stagingArea = {}
+  next.stagedContents = {}
 
   if (next.head.type === 'branch') {
     next.branches[next.head.ref] = newId

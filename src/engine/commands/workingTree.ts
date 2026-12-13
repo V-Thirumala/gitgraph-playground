@@ -21,6 +21,12 @@ export function handleTouch(state: RepoState, parsed: ParsedCommand): CommandRes
   }
   const next = cloneState(state)
   next.workingTree[filename] = isTracked(next, filename) ? 'modified' : 'untracked'
+  next.workingContents = next.workingContents ?? {}
+  if (parsed.args[1] !== undefined) {
+    next.workingContents[filename] = parsed.args[1]
+  } else if (!(filename in next.workingContents)) {
+    next.workingContents[filename] = `// ${filename}`
+  }
   return {
     ok: true,
     state: next,
@@ -35,6 +41,13 @@ export function handleEdit(state: RepoState, parsed: ParsedCommand): CommandResu
   }
   const next = cloneState(state)
   next.workingTree[filename] = isTracked(next, filename) ? 'modified' : 'untracked'
+  next.workingContents = next.workingContents ?? {}
+  if (parsed.args[1] !== undefined) {
+    next.workingContents[filename] = parsed.args[1]
+  } else {
+    const prev = next.workingContents[filename] ?? `// ${filename}`
+    next.workingContents[filename] = `${prev}\n// edited`
+  }
   return {
     ok: true,
     state: next,
@@ -198,10 +211,15 @@ export function handleAdd(state: RepoState, parsed: ParsedCommand): CommandResul
     for (const [file, status] of Object.entries(next.workingTree)) {
       if (status !== 'clean' && !isFileIgnored(file, next.ignorePatterns, status)) {
         next.stagingArea[file] = stageStatusFor(status)
+        next.stagedContents = next.stagedContents ?? {}
         if (status === 'deleted') {
           delete next.workingTree[file]
+          delete next.stagedContents[file]
         } else {
           next.workingTree[file] = 'clean'
+          if (next.workingContents?.[file] !== undefined) {
+            next.stagedContents[file] = next.workingContents[file]!
+          }
         }
         count++
       }
@@ -235,10 +253,15 @@ export function handleAdd(state: RepoState, parsed: ParsedCommand): CommandResul
     }
   }
   next.stagingArea[target] = stageStatusFor(status)
+  next.stagedContents = next.stagedContents ?? {}
   if (status === 'deleted') {
     delete next.workingTree[target]
+    delete next.stagedContents[target]
   } else {
     next.workingTree[target] = 'clean'
+    if (next.workingContents?.[target] !== undefined) {
+      next.stagedContents[target] = next.workingContents[target]!
+    }
   }
   return {
     ok: true,

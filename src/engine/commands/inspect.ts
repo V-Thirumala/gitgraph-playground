@@ -29,12 +29,40 @@ export function diffTrees(
   return entries
 }
 
-function formatDiffEntries(entries: TreeDiffEntry[]): string {
+function diffLines(oldText: string, newText: string): string[] {
+  const oldLines = oldText ? oldText.split('\n') : []
+  const newLines = newText ? newText.split('\n') : []
+  const hunks: string[] = []
+  const maxLen = Math.max(oldLines.length, newLines.length)
+  for (let i = 0; i < maxLen; i++) {
+    const o = oldLines[i]
+    const n = newLines[i]
+    if (o === n) continue
+    if (o !== undefined) hunks.push(`    - ${o}`)
+    if (n !== undefined) hunks.push(`    + ${n}`)
+  }
+  return hunks
+}
+
+function formatDiffEntries(
+  entries: TreeDiffEntry[],
+  baseContents?: Record<string, string>,
+  targetContents?: Record<string, string>,
+): string {
   if (entries.length === 0) return '  (no file changes)'
   return entries
     .map((e) => {
       const symbol = e.status === 'added' ? '+' : e.status === 'deleted' ? '-' : '~'
-      return `  ${symbol} ${e.file}`
+      const header = `  ${symbol} ${e.file}`
+      const oldText = baseContents?.[e.file]
+      const newText = targetContents?.[e.file]
+      if (oldText !== undefined || newText !== undefined) {
+        const hunks = diffLines(oldText ?? '', newText ?? '')
+        if (hunks.length > 0) {
+          return `${header}\n${hunks.join('\n')}`
+        }
+      }
+      return header
     })
     .join('\n')
 }
@@ -67,7 +95,10 @@ export function handleLog(state: RepoState, parsed: ParsedCommand): CommandResul
     }
   }
 
-  const lines = orderedIds.map((id) => {
+  const limit = typeof parsed.flags.n === 'string' ? Number.parseInt(parsed.flags.n, 10) : NaN
+  const displayIds = Number.isFinite(limit) && limit > 0 ? orderedIds.slice(0, limit) : orderedIds
+
+  const lines = displayIds.map((id) => {
     const c = state.commits[id]!
     const refs: string[] = []
     if (state.head.type === 'detached' && state.head.commitId === id) {
@@ -92,7 +123,7 @@ export function handleLog(state: RepoState, parsed: ParsedCommand): CommandResul
   return {
     ok: true,
     state,
-    explanation: `Listed ${orderedIds.length} commit${orderedIds.length === 1 ? '' : 's'} reachable from HEAD.`,
+    explanation: `Listed ${displayIds.length} commit${displayIds.length === 1 ? '' : 's'} reachable from HEAD.`,
     output: lines.join(oneline ? '\n' : '\n\n'),
   }
 }
@@ -111,7 +142,8 @@ export function handleShow(state: RepoState, parsed: ParsedCommand): CommandResu
   }
 
   const commit = state.commits[commitId]!
-  const parentTree = commit.parentIds[0] ? (state.commits[commit.parentIds[0]]?.tree ?? {}) : {}
+  const parentCommit = commit.parentIds[0] ? state.commits[commit.parentIds[0]] : undefined
+  const parentTree = parentCommit?.tree ?? {}
   const diff = diffTrees(parentTree, commit.tree)
 
   const output = [
@@ -119,7 +151,7 @@ export function handleShow(state: RepoState, parsed: ParsedCommand): CommandResu
     `Parents: ${commit.parentIds.length ? commit.parentIds.join(', ') : 'none (root)'}`,
     `Message: ${commit.message}`,
     'Changes:',
-    formatDiffEntries(diff),
+    formatDiffEntries(diff, parentCommit?.contents, commit.contents),
   ].join('\n')
 
   return {
@@ -161,6 +193,27 @@ export function handleDiff(state: RepoState, parsed: ParsedCommand): CommandResu
 
   const headId = resolveRef(state, 'HEAD')
   const headTree = headId ? (state.commits[headId]?.tree ?? {}) : {}
+
+  if (parsed.flags.staged || parsed.flags.cached) {
+    const stagedSnapshot: Record<string, string> = { ...headTree }
+    for (const [file, stagedStatus] of Object.entries(state.stagingArea)) {
+      if (stagedStatus === 'deleted') {
+        delete stagedSnapshot[file]
+      } else {
+        stagedSnapshot[file] = `staged:${stagedStatus}:${file}`
+      }
+    }
+    const diff = diffTrees(headTree, stagedSnapshot)
+    return {
+      ok: true,
+      state,
+      explanation: diff.length
+        ? `Found ${diff.length} staged file change${diff.length === 1 ? '' : 's'} compared to HEAD.`
+        : 'No staged changes compared to HEAD.',
+      output: formatDiffEntries(diff),
+    }
+  }
+
   const workingSnapshot: Record<string, string> = {}
 
   for (const [file, status] of Object.entries(state.workingTree)) {
@@ -184,12 +237,14 @@ export function handleDiff(state: RepoState, parsed: ParsedCommand): CommandResu
   }
 
   const diff = diffTrees(headTree, workingSnapshot)
+  const headContents = headId ? (state.commits[headId]?.contents ?? {}) : {}
+  const targetContents = { ...headContents, ...(state.stagedContents ?? {}), ...(state.workingContents ?? {}) }
   return {
     ok: true,
     state,
     explanation: diff.length
       ? `Found ${diff.length} changed file${diff.length === 1 ? '' : 's'} compared to HEAD.`
       : 'Working tree matches HEAD with no differences.',
-    output: formatDiffEntries(diff),
+    output: formatDiffEntries(diff, headContents, targetContents),
   }
 }

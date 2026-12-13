@@ -11,6 +11,7 @@ import { handleReflog } from './reflog'
 import { handleFetch, handlePull, handlePush } from './remote'
 import { handleReset } from './reset'
 import { handleStash } from './stash'
+import { handleTag } from './tag'
 import { handleAdd, handleEdit, handleGitRm, handleIgnore, handleRm, handleStatus, handleTouch, handleUnignore } from './workingTree'
 
 export function executeCommand(state: RepoState, rawInput: string): CommandResult {
@@ -54,6 +55,8 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
       return handleCommit(state, parsed)
     case 'branch':
       return handleBranch(state, parsed)
+    case 'tag':
+      return handleTag(state, parsed)
     case 'switch':
     case 'checkout':
       return handleSwitch(state, parsed)

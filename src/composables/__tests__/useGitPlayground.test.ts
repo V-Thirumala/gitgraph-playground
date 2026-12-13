@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest'
+// @vitest-environment happy-dom
+import { describe, it, expect, beforeEach } from 'vitest'
 import { useGitPlayground } from '../useGitPlayground'
 
 describe('useGitPlayground', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
   it('supports undo, redo, clear, and reset-playground commands', () => {
     const pg = useGitPlayground()
     pg.run('git init')
@@ -82,5 +86,25 @@ describe('useGitPlayground', () => {
     expect(pg.lastCommandOk.value).toBe(true)
     const mainTip = pg.state.value.branches['main']!
     expect(pg.state.value.commits[mainTip]?.parentIds).toHaveLength(2)
+  })
+
+  it('persists workspace state to localStorage and restores it on reload', () => {
+    const pg1 = useGitPlayground()
+    pg1.run('git init')
+    pg1.run('touch persisted.ts')
+    pg1.run('git add .')
+    pg1.run('git commit -m "persisted commit"')
+    pg1.addUser()
+
+    const pg2 = useGitPlayground()
+    expect(pg2.users.value).toHaveLength(2)
+    expect(pg2.activeUser.value.name).toBe('Bob')
+    pg2.switchUser(pg2.users.value[0]!.id)
+    expect(pg2.state.value.commits['c1']?.message).toBe('persisted commit')
+
+    pg2.resetPlayground()
+    const pg3 = useGitPlayground()
+    expect(pg3.users.value).toHaveLength(1)
+    expect(pg3.state.value.initialized).toBe(false)
   })
 })

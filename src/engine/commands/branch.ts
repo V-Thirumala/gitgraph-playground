@@ -2,6 +2,28 @@ import { cloneState, getHeadCommitId, resolveRef, syncWorkingTreeToCommit } from
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 
 export function handleBranch(state: RepoState, parsed: ParsedCommand): CommandResult {
+  if (parsed.flags.m) {
+    const renameArgs = typeof parsed.flags.m === 'string' ? [parsed.flags.m, ...parsed.args] : parsed.args
+    const oldName = renameArgs.length >= 2 ? renameArgs[0]! : (state.head.type === 'branch' ? state.head.ref : '')
+    const newName = renameArgs.length >= 2 ? renameArgs[1]! : renameArgs[0]
+    if (!oldName || !newName) {
+      return { ok: false, state, explanation: 'Specify a new branch name.', error: 'usage: git branch -m [<old>] <new>' }
+    }
+    if (!state.branches[oldName]) {
+      return { ok: false, state, explanation: `Branch "${oldName}" not found.`, error: `error: refname refs/heads/${oldName} not found` }
+    }
+    if (state.branches[newName]) {
+      return { ok: false, state, explanation: `Branch "${newName}" already exists.`, error: `fatal: a branch named '${newName}' already exists` }
+    }
+    const next = cloneState(state)
+    next.branches[newName] = next.branches[oldName]!
+    delete next.branches[oldName]
+    if (next.head.type === 'branch' && next.head.ref === oldName) {
+      next.head = { type: 'branch', ref: newName }
+    }
+    return { ok: true, state: next, explanation: `Renamed branch "${oldName}" to "${newName}".` }
+  }
+
   const name = parsed.args[0]
   if (!name) {
     const list = Object.keys(state.branches)
