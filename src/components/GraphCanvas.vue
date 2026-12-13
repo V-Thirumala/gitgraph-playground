@@ -35,6 +35,15 @@ watch(
   },
 )
 
+watch(
+  () => props.commits,
+  (newCommits) => {
+    if (selectedCommitId.value && (!newCommits || !newCommits[selectedCommitId.value])) {
+      selectedCommitId.value = null
+    }
+  },
+)
+
 function pillWidth(label: string): number {
   return Math.max(64, label.length * 7.5 + 16)
 }
@@ -222,7 +231,7 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
 
     <svg
       :viewBox="viewBox"
-      :style="{ transform: `scale(${zoom})`, transformOrigin: 'center top' }"
+      :style="{ transform: `scale(${zoom})`, transformOrigin: 'top left' }"
       class="w-full h-full transition-transform duration-150"
     >
       <!-- Edges -->

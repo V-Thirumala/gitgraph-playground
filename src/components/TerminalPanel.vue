@@ -30,7 +30,9 @@ const QUICK_COMMANDS = [
 function submit() {
   const cmd = input.value.trim()
   if (!cmd) return
-  cmdHistory.value.unshift(cmd)
+  if (cmdHistory.value[0] !== cmd) {
+    cmdHistory.value.unshift(cmd)
+  }
   historyPos.value = -1
   emit('run', cmd)
   input.value = ''
@@ -45,7 +47,7 @@ const GIT_SUBCOMMANDS = [
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === 'Tab') {
     e.preventDefault()
-    const val = input.value
+    const val = input.value.trimStart()
     const parts = val.split(/\s+/)
     if (parts[0] === 'git' && parts.length === 2) {
       const match = GIT_SUBCOMMANDS.find((c) => c.startsWith(parts[1] ?? ''))
