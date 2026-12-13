@@ -24,6 +24,7 @@ export interface UserSession {
   terminalLog: TerminalEntry[]
   lastExplanation: string
   lastCommandOk: boolean
+  pendingRebase: { targetRef: string; items: InteractiveRebaseItem[] } | null
 }
 
 const DEFAULT_NAMES = ['Alice', 'Bob', 'Charlie', 'Dave', 'Eve']
@@ -46,6 +47,7 @@ export function useGitPlayground() {
       terminalLog: [],
       lastExplanation: `${name}'s workspace is empty. Run "git init" to start, or "git clone <url>" to collaborate!`,
       lastCommandOk: true,
+      pendingRebase: null,
     }
   }
 
@@ -69,26 +71,33 @@ export function useGitPlayground() {
   const state = computed(() => {
     const u = activeUser.value
     const s = u.history[u.historyIndex]!
-    const mergedCommits = { ...sharedRemoteCommits.value, ...s.commits }
+    const allAvailableCommits = { ...sharedRemoteCommits.value, ...s.commits }
 
-    // Walk full ancestor chain of trackingBranches so multi-commit remote pushes render completely
+    // Walk full ancestor chain of trackingBranches so fetched remote commits render without leaking unfetched ones
     const visibleRemoteIds = new Set<string>()
     const queue = Object.values(s.trackingBranches).filter(Boolean)
     while (queue.length > 0) {
       const id = queue.shift()!
       if (visibleRemoteIds.has(id)) continue
       visibleRemoteIds.add(id)
-      const c = mergedCommits[id]
+      const c = allAvailableCommits[id]
       if (c) queue.push(...c.parentIds)
     }
 
+    const visibleCommits: Record<string, CommitNode> = { ...s.commits }
+    for (const id of visibleRemoteIds) {
+      if (!(id in visibleCommits) && sharedRemoteCommits.value[id]) {
+        visibleCommits[id] = sharedRemoteCommits.value[id]!
+      }
+    }
+
     const extraOrder = Object.keys(sharedRemoteCommits.value).filter(
-      (id) => !s.commitOrder.includes(id) && (visibleRemoteIds.has(id) || id in s.commits),
+      (id) => !s.commitOrder.includes(id) && visibleRemoteIds.has(id),
     )
     return {
       ...s,
       remoteBranches: { ...sharedRemoteBranches.value },
-      commits: mergedCommits,
+      commits: visibleCommits,
       commitOrder: [...s.commitOrder, ...extraOrder],
       nextCommitNum: Math.max(s.nextCommitNum, globalNextCommitNum.value),
     }
@@ -99,7 +108,7 @@ export function useGitPlayground() {
   const lastExplanation = computed(() => activeUser.value.lastExplanation)
   const lastCommandOk = computed(() => activeUser.value.lastCommandOk)
   const terminalLog = computed(() => activeUser.value.terminalLog)
-  const pendingRebase = ref<{ targetRef: string; items: InteractiveRebaseItem[] } | null>(null)
+  const pendingRebase = computed(() => activeUser.value.pendingRebase)
 
   function addUser() {
     const nextName = DEFAULT_NAMES[users.value.length] ?? `Dev ${users.value.length + 1}`
@@ -142,7 +151,7 @@ export function useGitPlayground() {
         u.lastExplanation = `Nothing to rebase onto "${targetRef}".`
         u.lastCommandOk = false
       } else {
-        pendingRebase.value = { targetRef, items }
+        u.pendingRebase = { targetRef, items }
       }
       return
     }
@@ -155,6 +164,12 @@ export function useGitPlayground() {
         remotesMap[repo.url] = repo.state
       }
       result = cloneFromRemote(state.value, url, remotesMap)
+    } else if (parsed?.program === 'git' && parsed.command === 'pull') {
+      const remoteAugmentedState: RepoState = {
+        ...state.value,
+        commits: { ...sharedRemoteCommits.value, ...state.value.commits },
+      }
+      result = executeCommand(remoteAugmentedState, trimmed)
     } else {
       result = executeCommand(state.value, trimmed)
     }
@@ -172,9 +187,12 @@ export function useGitPlayground() {
 
     if (result.ok && result.state !== state.value) {
       globalNextCommitNum.value = Math.max(globalNextCommitNum.value, result.state.nextCommitNum)
-      if (trimmed.startsWith('git push') || trimmed === 'git init' || trimmed.startsWith('git clone')) {
+      if (parsed?.program === 'git' && parsed.command === 'push') {
         sharedRemoteBranches.value = { ...sharedRemoteBranches.value, ...result.state.remoteBranches }
         sharedRemoteCommits.value = { ...sharedRemoteCommits.value, ...result.state.commits }
+      } else if (parsed?.program === 'git' && (parsed.command === 'init' || parsed.command === 'clone')) {
+        sharedRemoteBranches.value = { ...result.state.remoteBranches, ...sharedRemoteBranches.value }
+        sharedRemoteCommits.value = { ...result.state.commits, ...sharedRemoteCommits.value }
       }
       u.history = [...u.history.slice(0, u.historyIndex + 1), result.state]
       u.historyIndex = u.history.length - 1
@@ -218,10 +236,10 @@ export function useGitPlayground() {
   }
 
   function applyRebase(items: InteractiveRebaseItem[]) {
-    if (!pendingRebase.value) return
     const u = activeUser.value
-    const result = applyInteractiveRebase(state.value, pendingRebase.value.targetRef, items)
-    pendingRebase.value = null
+    if (!u.pendingRebase) return
+    const result = applyInteractiveRebase(state.value, u.pendingRebase.targetRef, items)
+    u.pendingRebase = null
     u.lastExplanation = result.explanation
     u.lastCommandOk = result.ok
     if (result.ok) {
@@ -232,7 +250,7 @@ export function useGitPlayground() {
   }
 
   function cancelRebase() {
-    pendingRebase.value = null
+    activeUser.value.pendingRebase = null
   }
 
   return {
