@@ -2,6 +2,8 @@
 
 An open-source, 100% browser-based interactive Git & Branching Playground built to help developers—from beginners to advanced—visually understand how Git works.
 
+**Live Demo:** https://v-thirumala.github.io/gitgraph-playground/
+
 ![GitGraph Playground](public/screenshot.png)
 
 ## Features
