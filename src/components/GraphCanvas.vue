@@ -262,7 +262,7 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
         </text>
 
         <!-- Branch Pills & HEAD -->
-        <g v-for="(branch, idx) in node.branches" :key="branch" :transform="`translate(${-78}, ${-idx * 24})`">
+        <g v-for="(branch, idx) in node.branches" :key="branch" :transform="`translate(0, ${42 + idx * 24})`">
           <rect
             :x="-pillWidth(branch) / 2"
             y="-10"
@@ -280,7 +280,7 @@ const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}
           </text>
         </g>
 
-        <g v-if="node.isHead" :transform="`translate(${-78}, ${-node.branches.length * 24})`">
+        <g v-if="node.isHead" :transform="`translate(0, ${42 + node.branches.length * 24})`">
           <rect x="-28" y="-10" width="56" height="20" rx="6" fill="#F59E0B" />
           <text text-anchor="middle" dy="0.32em" class="font-mono text-[11px] font-bold fill-slate-950 select-none">
             HEAD
