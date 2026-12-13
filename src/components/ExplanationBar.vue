@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { Info, AlertTriangle } from 'lucide-vue-next'
+import { Info, AlertTriangle, X } from 'lucide-vue-next'
 
 defineProps<{
   explanation: string
   ok: boolean
   isDetached: boolean
+}>()
+
+const emit = defineEmits<{
+  (e: 'dismiss'): void
 }>()
 </script>
 
@@ -26,5 +30,14 @@ defineProps<{
     >
       DETACHED HEAD
     </span>
+    <button
+      v-if="!ok"
+      type="button"
+      aria-label="Dismiss error"
+      class="p-1 rounded cursor-pointer hover:bg-red-200/60 dark:hover:bg-red-900/50 text-red-600 dark:text-red-300 transition-colors"
+      @click="emit('dismiss')"
+    >
+      <X class="w-3.5 h-3.5" />
+    </button>
   </div>
 </template>

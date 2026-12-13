@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { GitBranch, Undo2, Redo2, RotateCcw, Sun, Moon, BookOpen, UserPlus } from 'lucide-vue-next'
+import { onMounted, ref } from 'vue'
+import { GitBranch, Undo2, Redo2, RotateCcw, Sun, Moon, BookOpen, UserPlus, HelpCircle } from 'lucide-vue-next'
 import CheatsheetModal from './components/CheatsheetModal.vue'
 import ExplanationBar from './components/ExplanationBar.vue'
 import GraphCanvas from './components/GraphCanvas.vue'
+import SpotlightTour, { type TourStep } from './components/SpotlightTour.vue'
 import TerminalPanel from './components/TerminalPanel.vue'
 import WorkingTreePanel from './components/WorkingTreePanel.vue'
 import { useGitPlayground } from './composables/useGitPlayground'
@@ -32,9 +33,67 @@ const {
 
 const layout = useGraphLayout(state)
 const cheatsheetOpen = ref(false)
+const tourOpen = ref(false)
+
+const TOUR_STEPS: TourStep[] = [
+  {
+    targetId: 'graph',
+    title: 'Live Commit Graph',
+    description: 'Watch commits, branches, and HEAD appear and move in real time as you run Git commands.',
+  },
+  {
+    targetId: 'working-tree',
+    title: 'Working Tree & Staging',
+    description: 'Create files and stage them before committing—just like a real local repository.',
+  },
+  {
+    targetId: 'terminal',
+    title: 'Terminal & Quick Chips',
+    description: 'Type any git command (with ↑/↓ history) or click a quick-action chip to run it.',
+  },
+  {
+    targetId: 'explanation',
+    title: 'Plain-English Explanations',
+    description: 'Every command shows a 1-sentence summary of what just happened under the hood.',
+  },
+  {
+    targetId: 'users',
+    title: 'Multi-User Collaboration',
+    description: 'Add a teammate (Bob) and use git clone, push, fetch, and pull on a shared origin.',
+  },
+  {
+    targetId: 'cheatsheet',
+    title: 'Git Cheatsheet',
+    description: 'Need a reminder? Open the Cheatsheet anytime for categorized commands you can run in 1 click.',
+  },
+]
+
+onMounted(() => {
+  try {
+    if (!localStorage.getItem('gitgraph-tour-seen')) {
+      tourOpen.value = true
+    }
+  } catch {
+    // ignore
+  }
+})
+
+function closeTour() {
+  tourOpen.value = false
+  try {
+    localStorage.setItem('gitgraph-tour-seen', '1')
+  } catch {
+    // ignore
+  }
+}
 
 function handleSelectCommit(commitId: string) {
   run(`git checkout ${commitId}`)
+}
+
+function dismissError() {
+  activeUser.value.lastCommandOk = true
+  activeUser.value.lastExplanation = 'Ready.'
 }
 </script>
 
@@ -49,7 +108,8 @@ function handleSelectCommit(commitId: string) {
         </div>
 
         <!-- User Tabs -->
-        <div class="flex items-center gap-1 pl-2 border-l border-slate-200 dark:border-slate-700">
+        <div class="w-px h-4 bg-slate-200 dark:bg-slate-700" />
+        <div data-tour="users" class="flex items-center gap-1">
           <button
             v-for="u in users"
             :key="u.id"
@@ -77,6 +137,15 @@ function handleSelectCommit(commitId: string) {
 
       <div class="flex items-center gap-1.5">
         <button
+          type="button"
+          class="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md cursor-pointer bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+          @click="tourOpen = true"
+        >
+          <HelpCircle class="w-3.5 h-3.5 text-emerald-500" />
+          <span class="hidden sm:inline">Tour</span>
+        </button>
+        <button
+          data-tour="cheatsheet"
           type="button"
           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md cursor-pointer bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors mr-1"
           @click="cheatsheetOpen = true"
@@ -127,29 +196,38 @@ function handleSelectCommit(commitId: string) {
     <main class="flex flex-1 min-h-0 flex-col lg:flex-row">
       <!-- Left: Graph + Explanation -->
       <section class="flex flex-col flex-1 min-w-0 min-h-0 lg:w-[65%] border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800">
-        <ExplanationBar
-          :explanation="lastExplanation"
-          :ok="lastCommandOk"
-          :is-detached="state.head.type === 'detached'"
-        />
-        <GraphCanvas
-          :layout="layout"
-          :initialized="state.initialized"
-          :repo-url="activeUser.repoUrl"
-          :clone-targets="availableRepos"
-          @select-commit="handleSelectCommit"
-          @run="run"
-        />
+        <div data-tour="explanation">
+          <ExplanationBar
+            :explanation="lastExplanation"
+            :ok="lastCommandOk"
+            :is-detached="state.head.type === 'detached'"
+            @dismiss="dismissError"
+          />
+        </div>
+        <div data-tour="graph" class="flex flex-1 min-h-0">
+          <GraphCanvas
+            :layout="layout"
+            :initialized="state.initialized"
+            :repo-url="activeUser.repoUrl"
+            :clone-targets="availableRepos"
+            @select-commit="handleSelectCommit"
+            @run="run"
+          />
+        </div>
       </section>
 
       <!-- Right: Working Tree + Terminal -->
       <aside class="flex flex-col w-full lg:w-[35%] h-80 lg:h-auto min-h-0">
-        <WorkingTreePanel
-          :working-tree="state.workingTree"
-          :staging-area="state.stagingArea"
-          @run="run"
-        />
-        <TerminalPanel :entries="terminalLog" @run="run" />
+        <div data-tour="working-tree">
+          <WorkingTreePanel
+            :working-tree="state.workingTree"
+            :staging-area="state.stagingArea"
+            @run="run"
+          />
+        </div>
+        <div data-tour="terminal" class="flex flex-col flex-1 min-h-0">
+          <TerminalPanel :entries="terminalLog" @run="run" />
+        </div>
       </aside>
     </main>
 
@@ -157,6 +235,11 @@ function handleSelectCommit(commitId: string) {
       :open="cheatsheetOpen"
       @close="cheatsheetOpen = false"
       @run="run"
+    />
+    <SpotlightTour
+      :open="tourOpen"
+      :steps="TOUR_STEPS"
+      @close="closeTour"
     />
   </div>
 </template>
