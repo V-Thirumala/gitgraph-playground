@@ -6,9 +6,13 @@ An open-source, 100% browser-based interactive Git & Branching Playground built 
 
 ![GitGraph Playground](public/screenshot.png)
 
-## Demo
+### Branching & Merge Conflict Resolution
 
-![GitGraph Playground Demo](public/demo.gif)
+![Branching & Merge Conflict Resolution](public/demo.gif)
+
+### Multi-User Collaboration
+
+![Multi-User Collaboration](public/multi-user.gif)
 
 ## Features
 
