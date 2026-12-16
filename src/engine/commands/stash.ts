@@ -17,9 +17,17 @@ function restoreStashEntry(next: RepoState, entry: StashEntry) {
     }
   }
   for (const [file, stagedStatus] of Object.entries(entry.stagingArea)) {
-    if (stagedStatus === 'deleted' && !(file in entry.workingTree)) {
-      delete next.workingTree[file]
-      delete next.workingContents?.[file]
+    if (stagedStatus === 'deleted') {
+      if (!(file in entry.workingTree)) {
+        delete next.workingTree[file]
+        delete next.workingContents?.[file]
+      }
+    } else if (!(file in entry.workingTree)) {
+      next.workingTree[file] = 'clean'
+      if (entry.stagedContents?.[file] !== undefined) {
+        next.workingContents = next.workingContents ?? {}
+        next.workingContents[file] = entry.stagedContents[file]!
+      }
     }
   }
 }

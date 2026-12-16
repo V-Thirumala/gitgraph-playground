@@ -25,6 +25,21 @@ export function handleBranch(state: RepoState, parsed: ParsedCommand): CommandRe
   }
 
   const name = parsed.args[0]
+  if (parsed.flags.d || parsed.flags.D) {
+    if (!name) {
+      return { ok: false, state, explanation: 'Specify a branch name to delete.', error: 'fatal: branch name required' }
+    }
+    if (!state.branches[name]) {
+      return { ok: false, state, explanation: `Branch "${name}" not found.`, error: `branch '${name}' not found.` }
+    }
+    if (state.head.type === 'branch' && state.head.ref === name) {
+      return { ok: false, state, explanation: `Cannot delete checked-out branch "${name}".`, error: `Cannot delete branch '${name}' checked out.` }
+    }
+    const next = cloneState(state)
+    delete next.branches[name]
+    return { ok: true, state: next, explanation: `Deleted branch "${name}".` }
+  }
+
   if (!name) {
     const list = Object.keys(state.branches)
       .map((b) => (state.head.type === 'branch' && state.head.ref === b ? `* ${b}` : `  ${b}`))
@@ -35,18 +50,6 @@ export function handleBranch(state: RepoState, parsed: ParsedCommand): CommandRe
       explanation: `Listed ${Object.keys(state.branches).length} branch(es).`,
       output: list,
     }
-  }
-
-  if (parsed.flags.d || parsed.flags.D) {
-    if (!state.branches[name]) {
-      return { ok: false, state, explanation: `Branch "${name}" not found.`, error: `branch '${name}' not found.` }
-    }
-    if (state.head.type === 'branch' && state.head.ref === name) {
-      return { ok: false, state, explanation: `Cannot delete checked-out branch "${name}".`, error: `Cannot delete branch '${name}' checked out.` }
-    }
-    const next = cloneState(state)
-    delete next.branches[name]
-    return { ok: true, state: next, explanation: `Deleted branch "${name}".` }
   }
 
   if (state.branches[name]) {

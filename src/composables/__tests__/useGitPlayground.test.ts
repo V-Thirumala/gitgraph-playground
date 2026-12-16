@@ -122,4 +122,13 @@ describe('useGitPlayground', () => {
     expect(pg.lastCommandOk.value).toBe(true)
     expect(pg.levelGoalReached.value).toBe(true)
   })
+
+  it('rejects git rebase -i before git init and logs error to terminalLog', () => {
+    const pg = useGitPlayground()
+    pg.run('git rebase -i main')
+    expect(pg.lastCommandOk.value).toBe(false)
+    expect(pg.lastExplanation.value).toContain('Not a git repository')
+    expect(pg.terminalLog.value).toHaveLength(1)
+    expect(pg.terminalLog.value[0]?.ok).toBe(false)
+  })
 })

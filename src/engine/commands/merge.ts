@@ -94,15 +94,30 @@ function findConflictingFiles(
   const baseId = findCommonAncestor(state, headId, targetId)
   const baseTree = baseId ? (state.commits[baseId]?.tree ?? {}) : {}
 
-  return Object.keys(targetTree).filter((f) => {
-    if (!(f in headTree)) return false
-    if (!(f in baseTree)) return true
-    return (
-      headTree[f] !== baseTree[f] &&
-      targetTree[f] !== baseTree[f] &&
-      headTree[f] !== targetTree[f]
-    )
-  })
+  const allFiles = new Set([...Object.keys(headTree), ...Object.keys(targetTree)])
+  const conflicts: string[] = []
+
+  for (const f of allFiles) {
+    const inHead = f in headTree
+    const inTarget = f in targetTree
+    const inBase = f in baseTree
+
+    if (inHead && inTarget) {
+      if (
+        !inBase ||
+        (headTree[f] !== baseTree[f] && targetTree[f] !== baseTree[f] && headTree[f] !== targetTree[f])
+      ) {
+        conflicts.push(f)
+      }
+    } else if (inBase) {
+      // Modify/delete or delete/modify conflict
+      if ((inHead && headTree[f] !== baseTree[f]) || (inTarget && targetTree[f] !== baseTree[f])) {
+        conflicts.push(f)
+      }
+    }
+  }
+
+  return conflicts
 }
 
 function buildConflictPreviews(
@@ -112,12 +127,14 @@ function buildConflictPreviews(
   targetRef: string,
   conflictingFiles: string[],
 ): Record<string, string> {
+  const headTree = state.commits[headId]?.tree ?? {}
+  const targetTree = state.commits[targetId]?.tree ?? {}
   const headContents = state.commits[headId]?.contents ?? {}
   const targetContents = state.commits[targetId]?.contents ?? {}
   const previews: Record<string, string> = {}
   for (const f of conflictingFiles) {
-    const ours = headContents[f] ?? `// ${f} (HEAD)`
-    const theirs = targetContents[f] ?? `// ${f} (${targetRef})`
+    const ours = f in headTree ? (headContents[f] ?? `// ${f} (HEAD)`) : '(deleted)'
+    const theirs = f in targetTree ? (targetContents[f] ?? `// ${f} (${targetRef})`) : '(deleted)'
     previews[f] = `<<<<<<< HEAD\n${ours}\n=======\n${theirs}\n>>>>>>> ${targetRef}`
   }
   return previews

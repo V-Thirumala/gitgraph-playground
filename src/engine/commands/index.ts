@@ -46,6 +46,29 @@ export function executeCommand(state: RepoState, rawInput: string): CommandResul
     }
   }
 
+  const READ_ONLY_COMMANDS = new Set(['status', 'log', 'show', 'diff', 'blame', 'reflog'])
+
+  if (state.pendingRebaseConflict) {
+    const isRebaseControl = parsed.command === 'rebase' && Boolean(parsed.flags.abort || parsed.flags.continue)
+    if (!isRebaseControl && !READ_ONLY_COMMANDS.has(parsed.command)) {
+      return {
+        ok: false,
+        state,
+        explanation: 'A rebase conflict is in progress. Resolve the conflict or run "git rebase --abort" first.',
+        error: 'fatal: A rebase is already in progress. Resolve the conflict or run "git rebase --abort".',
+      }
+    }
+  }
+
+  if (state.pendingConflict && !READ_ONLY_COMMANDS.has(parsed.command)) {
+    return {
+      ok: false,
+      state,
+      explanation: 'You have an unresolved conflict. Resolve it before running other Git commands.',
+      error: 'fatal: You have unmerged paths. Resolve the conflict before running this command.',
+    }
+  }
+
   switch (parsed.command) {
     case 'add':
       return handleAdd(state, parsed)

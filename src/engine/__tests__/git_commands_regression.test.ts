@@ -334,4 +334,130 @@ describe('Git Commands Regression Suite', () => {
     expect(pullRes.ok).toBe(true)
     expect(pullRes.state.commits[getHeadCommitId(pullRes.state)]?.tree['feat.ts']).toBeDefined()
   })
+
+  it('git stash pop/apply restores workingTree and workingContents for staged added and modified files', () => {
+    // 1. Staged new file
+    let s1 = createInitialState()
+    s1 = executeCommand(s1, 'touch staged_new.ts "hello-new"').state
+    s1 = executeCommand(s1, 'git add staged_new.ts').state
+    s1 = executeCommand(s1, 'git stash').state
+    expect(s1.workingTree['staged_new.ts']).toBeUndefined()
+
+    const pop1 = executeCommand(s1, 'git stash pop')
+    expect(pop1.ok).toBe(true)
+    expect(pop1.state.stagingArea['staged_new.ts']).toBe('added')
+    expect(pop1.state.workingTree['staged_new.ts']).toBe('clean')
+    expect(pop1.state.workingContents?.['staged_new.ts']).toBe('hello-new')
+
+    // 2. Staged modified file
+    let s2 = createInitialState()
+    s2 = executeCommand(s2, 'touch doc.ts "v1"').state
+    s2 = executeCommand(s2, 'git add doc.ts').state
+    s2 = executeCommand(s2, 'git commit -m "v1"').state
+    s2 = executeCommand(s2, 'edit doc.ts "v2-staged"').state
+    s2 = executeCommand(s2, 'git add doc.ts').state
+    s2 = executeCommand(s2, 'git stash').state
+    expect(s2.workingContents?.['doc.ts']).toBe('v1')
+
+    const apply2 = executeCommand(s2, 'git stash apply')
+    expect(apply2.ok).toBe(true)
+    expect(apply2.state.stagingArea['doc.ts']).toBe('modified')
+    expect(apply2.state.workingTree['doc.ts']).toBe('clean')
+    expect(apply2.state.workingContents?.['doc.ts']).toBe('v2-staged')
+  })
+
+  it('git reset --mixed to earlier commit does not leave phantom deleted files in workingTree', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch extra.ts "x"').state
+    state = executeCommand(state, 'git add extra.ts').state
+    state = executeCommand(state, 'git commit -m "add extra"').state
+
+    // Case A: staged deletion of extra.ts, then mixed reset to c1 (where extra.ts did not exist)
+    const stagedDel = executeCommand(state, 'git rm extra.ts').state
+    const resetA = executeCommand(stagedDel, 'git reset --mixed c1')
+    expect(resetA.ok).toBe(true)
+    expect(resetA.state.workingTree['extra.ts']).toBeUndefined()
+
+    // Case B: unstaged deletion of extra.ts, then mixed reset to c1
+    const unstagedDel = executeCommand(state, 'rm extra.ts').state
+    const resetB = executeCommand(unstagedDel, 'git reset --mixed c1')
+    expect(resetB.ok).toBe(true)
+    expect(resetB.state.workingTree['extra.ts']).toBeUndefined()
+  })
+
+  it('git merge detects modify/delete and delete/modify conflicts', () => {
+    // Modify/delete: HEAD modifies f.ts, feat deletes f.ts
+    let s1 = createInitialState()
+    s1 = executeCommand(s1, 'touch f.ts "base"').state
+    s1 = executeCommand(s1, 'git add f.ts').state
+    s1 = executeCommand(s1, 'git commit -m "base"').state
+
+    s1 = executeCommand(s1, 'git switch -c feat').state
+    s1 = executeCommand(s1, 'git rm f.ts').state
+    s1 = executeCommand(s1, 'git commit -m "feat deletes f"').state
+
+    s1 = executeCommand(s1, 'git switch main').state
+    s1 = executeCommand(s1, 'edit f.ts "main-mod"').state
+    s1 = executeCommand(s1, 'git add f.ts').state
+    s1 = executeCommand(s1, 'git commit -m "main modifies f"').state
+
+    const modDel = executeCommand(s1, 'git merge feat')
+    expect(modDel.ok).toBe(true)
+    expect(modDel.state.pendingConflict?.files).toContain('f.ts')
+
+    // Delete/modify: HEAD deletes g.ts, feat modifies g.ts
+    let s2 = createInitialState()
+    s2 = executeCommand(s2, 'touch g.ts "base"').state
+    s2 = executeCommand(s2, 'git add g.ts').state
+    s2 = executeCommand(s2, 'git commit -m "base"').state
+
+    s2 = executeCommand(s2, 'git switch -c feat').state
+    s2 = executeCommand(s2, 'edit g.ts "feat-mod"').state
+    s2 = executeCommand(s2, 'git add g.ts').state
+    s2 = executeCommand(s2, 'git commit -m "feat modifies g"').state
+
+    s2 = executeCommand(s2, 'git switch main').state
+    s2 = executeCommand(s2, 'git rm g.ts').state
+    s2 = executeCommand(s2, 'git commit -m "main deletes g"').state
+
+    const delMod = executeCommand(s2, 'git merge feat')
+    expect(delMod.ok).toBe(true)
+    expect(delMod.state.pendingConflict?.files).toContain('g.ts')
+  })
+
+  it('git branch -d/-D without a name returns an error instead of listing branches', () => {
+    const state = createInitialState()
+    const delLower = executeCommand(state, 'git branch -d')
+    expect(delLower.ok).toBe(false)
+    const delUpper = executeCommand(state, 'git branch -D')
+    expect(delUpper.ok).toBe(false)
+  })
+
+  it('blocks mutating git commands when a merge or rebase conflict is in progress', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'edit README.md "feat"').state
+    state = executeCommand(state, 'git add README.md').state
+    state = executeCommand(state, 'git commit -m "feat"').state
+
+    state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'edit README.md "main"').state
+    state = executeCommand(state, 'git add README.md').state
+    state = executeCommand(state, 'git commit -m "main"').state
+
+    const mergeConf = executeCommand(state, 'git merge feat').state
+    expect(mergeConf.pendingConflict).toBeDefined()
+    expect(executeCommand(mergeConf, 'git commit --allow-empty -m "bypass"').ok).toBe(false)
+    expect(executeCommand(mergeConf, 'git merge feat').ok).toBe(false)
+    expect(executeCommand(mergeConf, 'git switch feat').ok).toBe(false)
+    expect(executeCommand(mergeConf, 'git status').ok).toBe(true)
+
+    const rebState = executeCommand(state, 'git switch feat').state
+    const rebConf = executeCommand(rebState, 'git rebase main').state
+    expect(rebConf.pendingRebaseConflict).toBeDefined()
+    expect(executeCommand(rebConf, 'git rebase main').ok).toBe(false)
+    expect(executeCommand(rebConf, 'git commit --allow-empty -m "bypass"').ok).toBe(false)
+    expect(executeCommand(rebConf, 'git status').ok).toBe(true)
+    expect(executeCommand(rebConf, 'git rebase --abort').ok).toBe(true)
+  })
 })

@@ -230,4 +230,35 @@ test.describe('GitGraph Playground Real-Browser E2E', () => {
     await expect(page.getByText('Level Complete!')).toBeVisible()
     await expect(page.locator('svg.w-full')).toContainText('c1')
   })
+
+  test('regression: git rebase -i before init errors, git stash pop restores staged file to working tree, and tags resolve', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('gitgraph-tour-seen', '1')
+    })
+    await page.goto('')
+
+    // git rebase -i before git init should log an error
+    await runTerminal(page, 'git rebase -i main')
+    await expect(page.getByText('fatal: not a git repository')).toBeVisible()
+
+    // Initialize, create & stage a file, stash, then pop -> file must appear in Working Directory & Staging Area
+    await runTerminal(page, 'git init')
+    await runTerminal(page, 'touch app.ts "v1"')
+    await runTerminal(page, 'git add app.ts')
+    await runTerminal(page, 'git stash')
+    await runTerminal(page, 'git stash pop')
+    await expect(page.getByText('app.ts (tracked)')).toBeVisible()
+    await expect(page.getByText('app.ts (added)')).toBeVisible()
+
+    // Commit, tag, advance, then checkout tag
+    await runTerminal(page, 'git commit -m "c1"')
+    await runTerminal(page, 'git tag v1.0')
+    await runTerminal(page, 'edit app.ts "v2"')
+    await runTerminal(page, 'git add app.ts')
+    await runTerminal(page, 'git commit -m "c2"')
+    await runTerminal(page, 'git checkout v1.0')
+    await expect(page.getByText('DETACHED HEAD')).toBeVisible()
+    await runTerminal(page, 'git log --oneline')
+    await expect(page.getByText('tag: v1.0')).toBeVisible()
+  })
 })

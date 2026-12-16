@@ -24,16 +24,29 @@ export function handleReset(state: RepoState, parsed: ParsedCommand): CommandRes
     const targetTree = next.commits[targetId]?.tree ?? {}
     const targetContents = next.commits[targetId]?.contents ?? {}
     for (const file of Object.keys(beforeTree)) {
-      if (!(file in targetTree) && next.workingTree[file] !== 'deleted') {
-        next.workingTree[file] = 'untracked'
+      if (!(file in targetTree)) {
+        if (next.workingTree[file] === 'deleted') {
+          delete next.workingTree[file]
+          delete next.workingContents?.[file]
+        } else if (file in next.workingTree) {
+          next.workingTree[file] = 'untracked'
+        }
       }
     }
     for (const [file, stagedStatus] of Object.entries(next.stagingArea)) {
-      if (stagedStatus === 'added' || (stagedStatus !== 'deleted' && !(file in targetTree))) {
+      if (stagedStatus === 'deleted') {
+        if (file in targetTree) {
+          next.workingTree[file] = 'deleted'
+        } else {
+          delete next.workingTree[file]
+          delete next.workingContents?.[file]
+        }
+      } else if (next.workingTree[file] === 'deleted') {
+        delete next.workingTree[file]
+        delete next.workingContents?.[file]
+      } else if (stagedStatus === 'added' || !(file in targetTree)) {
         next.workingTree[file] = 'untracked'
-      } else if (stagedStatus === 'deleted') {
-        next.workingTree[file] = 'deleted'
-      } else if (next.workingTree[file] !== 'deleted') {
+      } else {
         next.workingTree[file] = 'modified'
       }
     }

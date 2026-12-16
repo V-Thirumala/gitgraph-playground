@@ -200,6 +200,28 @@ export function useGitPlayground() {
 
     const parsed = parseCommand(trimmed)
     if (parsed?.program === 'git' && parsed.command === 'rebase' && parsed.flags.i) {
+      if (!state.value.initialized) {
+        u.lastExplanation = 'Not a git repository yet. Run "git init" first!'
+        u.lastCommandOk = false
+        u.terminalLog.push({
+          id: entryCounter++,
+          command: trimmed,
+          ok: false,
+          error: 'fatal: not a git repository (or any of the parent directories): .git',
+        })
+        return
+      }
+      if (state.value.pendingConflict || state.value.pendingRebaseConflict) {
+        u.lastExplanation = 'Resolve the active conflict before starting an interactive rebase.'
+        u.lastCommandOk = false
+        u.terminalLog.push({
+          id: entryCounter++,
+          command: trimmed,
+          ok: false,
+          error: 'fatal: A conflict is already in progress.',
+        })
+        return
+      }
       const targetRef = parsed.args[0] ?? 'main'
       const items = getRebasePlan(state.value, targetRef)
       if (items.length === 0) {
