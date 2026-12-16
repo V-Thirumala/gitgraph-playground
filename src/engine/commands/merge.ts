@@ -88,12 +88,43 @@ export function applyMergeOrConflict(
 
   const mergeId = `c${next.nextCommitNum}`
   next.nextCommitNum += 1
+  const headContents = next.commits[headId]?.contents ?? {}
+  const targetContents = next.commits[targetId]?.contents ?? {}
+  const baseContents = baseId ? (next.commits[baseId]?.contents ?? {}) : {}
+
+  const mergedTree: Record<string, string> = { ...headTree }
+  const mergedContents: Record<string, string> = { ...headContents }
+
+  for (const file of Object.keys(targetTree)) {
+    const changedInTarget =
+      !(file in baseTree) ||
+      targetTree[file] !== baseTree[file] ||
+      targetContents[file] !== baseContents[file]
+    if (changedInTarget) {
+      mergedTree[file] = targetTree[file]!
+      if (targetContents[file] !== undefined) {
+        mergedContents[file] = targetContents[file]!
+      } else {
+        delete mergedContents[file]
+      }
+    }
+  }
+  for (const file of Object.keys(baseTree)) {
+    const deletedInTarget = !(file in targetTree)
+    const untouchedInHead = headTree[file] === baseTree[file] && headContents[file] === baseContents[file]
+    if (deletedInTarget && untouchedInHead) {
+      delete mergedTree[file]
+      delete mergedContents[file]
+    }
+  }
+
   next.commits[mergeId] = {
     id: mergeId,
     message: `Merge ${targetRef} into ${next.head.type === 'branch' ? next.head.ref : 'HEAD'}`,
     parentIds: headId ? [headId, targetId] : [targetId],
     timestamp: Date.now(),
-    tree: { ...headTree, ...targetTree },
+    tree: mergedTree,
+    ...(Object.keys(mergedContents).length > 0 ? { contents: mergedContents } : {}),
   }
   next.commitOrder.push(mergeId)
 

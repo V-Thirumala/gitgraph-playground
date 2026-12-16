@@ -224,4 +224,63 @@ describe('Real Git Fidelity (False-Positive Prevention)', () => {
     expect(res.state.commits[headId]?.tree['keep.ts']).toBeUndefined()
     expect(res.state.workingTree['keep.ts']).toBeUndefined()
   })
+
+  it('preserves HEAD changes and contents during 3-way git merge', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'edit README.md "base"').state
+    state = executeCommand(state, 'touch drop.ts').state
+    state = executeCommand(state, 'edit drop.ts "to-drop"').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "base"').state
+
+    state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat.ts').state
+    state = executeCommand(state, 'edit feat.ts "from-feat"').state
+    state = executeCommand(state, 'git rm drop.ts').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "feat change"').state
+
+    state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'edit README.md "main-v2"').state
+    state = executeCommand(state, 'git add README.md').state
+    state = executeCommand(state, 'git commit -m "main edit"').state
+
+    const res = executeCommand(state, 'git merge feat')
+    expect(res.ok).toBe(true)
+    const headId = res.state.branches['main']!
+    expect(res.state.commits[headId]?.contents?.['README.md']).toBe('main-v2')
+    expect(res.state.commits[headId]?.contents?.['feat.ts']).toBe('from-feat')
+    expect(res.state.commits[headId]?.tree['drop.ts']).toBeUndefined()
+    expect(res.state.workingContents?.['README.md']).toBe('main-v2')
+  })
+
+  it('preserves new base changes and applies commit diff on git rebase', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'edit README.md "base"').state
+    state = executeCommand(state, 'touch drop.ts').state
+    state = executeCommand(state, 'edit drop.ts "to-drop"').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "base"').state
+
+    state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat.ts').state
+    state = executeCommand(state, 'edit feat.ts "from-feat"').state
+    state = executeCommand(state, 'git rm drop.ts').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "feat change"').state
+
+    state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'edit README.md "main-v2"').state
+    state = executeCommand(state, 'git add README.md').state
+    state = executeCommand(state, 'git commit -m "main edit"').state
+
+    state = executeCommand(state, 'git switch feat').state
+    const res = executeCommand(state, 'git rebase main')
+    expect(res.ok).toBe(true)
+    const headId = res.state.branches['feat']!
+    expect(res.state.commits[headId]?.contents?.['README.md']).toBe('main-v2')
+    expect(res.state.commits[headId]?.contents?.['feat.ts']).toBe('from-feat')
+    expect(res.state.commits[headId]?.tree['drop.ts']).toBeUndefined()
+    expect(res.state.workingContents?.['README.md']).toBe('main-v2')
+  })
 })

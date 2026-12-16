@@ -53,12 +53,36 @@ function replayCommit(
   strategy: 'ours' | 'theirs' | 'both' = 'theirs',
 ): string {
   const orig = next.commits[origId]!
+  const origParent = orig.parentIds[0] ? next.commits[orig.parentIds[0]] : undefined
+  const origParentTree = origParent?.tree ?? {}
+  const origParentContents = origParent?.contents ?? {}
   const tipCommit = next.commits[currentTip]
   const newId = `c${next.nextCommitNum}`
   next.nextCommitNum += 1
 
-  const mergedTree: Record<string, string> = { ...(tipCommit?.tree ?? {}), ...orig.tree }
-  const mergedContents: Record<string, string> = { ...(tipCommit?.contents ?? {}), ...(orig.contents ?? {}) }
+  const mergedTree: Record<string, string> = { ...(tipCommit?.tree ?? {}) }
+  const mergedContents: Record<string, string> = { ...(tipCommit?.contents ?? {}) }
+
+  for (const file of Object.keys(orig.tree)) {
+    const addedOrModified =
+      !(file in origParentTree) ||
+      orig.tree[file] !== origParentTree[file] ||
+      orig.contents?.[file] !== origParentContents[file]
+    if (addedOrModified) {
+      mergedTree[file] = newId
+      if (orig.contents?.[file] !== undefined) {
+        mergedContents[file] = orig.contents[file]!
+      } else {
+        delete mergedContents[file]
+      }
+    }
+  }
+  for (const file of Object.keys(origParentTree)) {
+    if (!(file in orig.tree)) {
+      delete mergedTree[file]
+      delete mergedContents[file]
+    }
+  }
 
   for (const f of conflictFiles) {
     if (strategy === 'ours') {
