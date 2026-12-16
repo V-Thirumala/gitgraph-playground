@@ -31,7 +31,7 @@ function collectDagRange(state: RepoState, goodIds: string[], badId: string): st
   return state.commitOrder.filter((id) => badAncestors.has(id) && !goodAncestors.has(id))
 }
 
-function stepBisect(next: RepoState): CommandResult {
+function stepBisect(next: RepoState, fallbackState: RepoState): CommandResult {
   const b = next.bisect!
   const goodIds = b.goodIds ?? (b.goodId ? [b.goodId] : [])
   if (!b.badId || goodIds.length === 0) {
@@ -48,7 +48,7 @@ function stepBisect(next: RepoState): CommandResult {
   if (!range || range.length === 0) {
     return {
       ok: false,
-      state: next,
+      state: fallbackState,
       explanation: `Invalid bisect range between ${goodIds.join(', ')} (good) and ${b.badId} (bad).`,
       error: `fatal: '${goodIds[0]}' is not an ancestor of '${b.badId}'`,
     }
@@ -122,7 +122,7 @@ export function handleBisect(state: RepoState, parsed: ParsedCommand): CommandRe
       next.bisect.badId = badId
       next.bisect.goodId = goodId
       next.bisect.goodIds = [goodId]
-      return stepBisect(next)
+      return stepBisect(next, state)
     }
 
     return {
@@ -172,7 +172,7 @@ export function handleBisect(state: RepoState, parsed: ParsedCommand): CommandRe
         next.bisect!.goodIds = [...existing, commitId]
       }
     }
-    return stepBisect(next)
+    return stepBisect(next, state)
   }
 
   return {

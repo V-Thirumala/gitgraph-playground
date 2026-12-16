@@ -182,7 +182,9 @@ export function cloneFromRemote(
 
   const next = cloneState(source)
   next.workingTree = {}
+  next.workingContents = {}
   next.stagingArea = {}
+  next.stagedContents = {}
   next.remoteBranches = { ...source.branches, ...source.remoteBranches }
   next.trackingBranches = {}
   for (const [branch, cid] of Object.entries(next.remoteBranches)) {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { executeCommand } from '../commands'
 import { resolveMergeConflict } from '../commands/merge'
-import { createInitialState, getHeadCommitId } from '../store'
+import { cloneFromRemote } from '../commands/remote'
+import { createEmptyState, createInitialState, getHeadCommitId } from '../store'
 
 describe('TDD bugfixes for reset, cherry-pick, and revert', () => {
   it('git reset --hard clears stagedContents and restores workingContents to target commit', () => {
@@ -111,5 +112,62 @@ describe('TDD bugfixes for reset, cherry-pick, and revert', () => {
     expect(newCommit.parentIds).toEqual([v3Id])
     expect(newCommit.message).toContain('Revert')
     expect(newCommit.contents?.['app.ts']).toBe('v3')
+  })
+
+  it('rm and git rm clean up workingContents and stagedContents', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch tracked.ts "tracked-v1"').state
+    state = executeCommand(state, 'git add tracked.ts').state
+    state = executeCommand(state, 'git commit -m "add tracked"').state
+
+    // git rm tracked file removes workingContents and stagedContents
+    state = executeCommand(state, 'edit tracked.ts "tracked-v2"').state
+    state = executeCommand(state, 'git add tracked.ts').state
+    const gitRmRes = executeCommand(state, 'git rm tracked.ts')
+    expect(gitRmRes.ok).toBe(true)
+    expect(gitRmRes.state.workingTree['tracked.ts']).toBeUndefined()
+    expect(gitRmRes.state.workingContents?.['tracked.ts']).toBeUndefined()
+    expect(gitRmRes.state.stagedContents?.['tracked.ts']).toBeUndefined()
+
+    // rm untracked file removes workingContents
+    let state2 = createInitialState()
+    state2 = executeCommand(state2, 'touch temp.ts "temp-data"').state
+    const rmRes = executeCommand(state2, 'rm temp.ts')
+    expect(rmRes.ok).toBe(true)
+    expect(rmRes.state.workingTree['temp.ts']).toBeUndefined()
+    expect(rmRes.state.workingContents?.['temp.ts']).toBeUndefined()
+  })
+
+  it('cloneFromRemote does not leak uncommitted workingContents or stagedContents from source', () => {
+    let source = createInitialState()
+    source = executeCommand(source, 'touch dirty.ts "uncommitted"').state
+    source = executeCommand(source, 'touch staged_only.ts "staged-secret"').state
+    source = executeCommand(source, 'git add staged_only.ts').state
+
+    const target = createEmptyState()
+    const cloned = cloneFromRemote(target, 'https://git.local/alice', {
+      'https://git.local/alice': source,
+    })
+    expect(cloned.ok).toBe(true)
+    expect(cloned.state.workingTree['dirty.ts']).toBeUndefined()
+    expect(cloned.state.workingContents?.['dirty.ts']).toBeUndefined()
+    expect(cloned.state.stagedContents ?? {}).toEqual({})
+  })
+
+  it('git bisect does not mutate bisect state when given an invalid range', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch a.ts "1"').state
+    state = executeCommand(state, 'git add a.ts').state
+    state = executeCommand(state, 'git commit -m "c2"').state
+    const c2Id = getHeadCommitId(state)
+
+    state = executeCommand(state, 'git bisect start').state
+    state = executeCommand(state, `git bisect bad ${c2Id}`).state
+
+    // Marking the same bad commit as good produces an empty/invalid range
+    const invalidRes = executeCommand(state, `git bisect good ${c2Id}`)
+    expect(invalidRes.ok).toBe(false)
+    expect(invalidRes.state.bisect?.goodIds ?? []).toEqual([])
+    expect(invalidRes.state.bisect?.goodId).toBeUndefined()
   })
 })

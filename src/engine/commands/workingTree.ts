@@ -83,6 +83,7 @@ export function handleRm(state: RepoState, parsed: ParsedCommand): CommandResult
   const next = cloneState(state)
   if (filename in headTree) {
     next.workingTree[filename] = 'deleted'
+    delete next.workingContents?.[filename]
     return {
       ok: true,
       state: next,
@@ -91,7 +92,9 @@ export function handleRm(state: RepoState, parsed: ParsedCommand): CommandResult
   }
 
   delete next.workingTree[filename]
+  delete next.workingContents?.[filename]
   delete next.stagingArea[filename]
+  delete next.stagedContents?.[filename]
   return {
     ok: true,
     state: next,
@@ -119,7 +122,9 @@ export function handleGitRm(state: RepoState, parsed: ParsedCommand): CommandRes
 
   if (filename in headTree) {
     delete next.workingTree[filename]
+    delete next.workingContents?.[filename]
     next.stagingArea[filename] = 'deleted'
+    delete next.stagedContents?.[filename]
     return {
       ok: true,
       state: next,
@@ -146,7 +151,9 @@ export function handleGitRm(state: RepoState, parsed: ParsedCommand): CommandRes
   }
 
   delete next.workingTree[filename]
+  delete next.workingContents?.[filename]
   delete next.stagingArea[filename]
+  delete next.stagedContents?.[filename]
   return {
     ok: true,
     state: next,
