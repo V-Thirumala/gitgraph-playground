@@ -6,6 +6,10 @@ An open-source, 100% browser-based interactive Git & Branching Playground built 
 
 ![GitGraph Playground](public/screenshot.png)
 
+## Demo
+
+![GitGraph Playground Demo](public/demo.gif)
+
 ## Features
 
 - **Start from Scratch:** Begins with an empty canvas (`git init`) so you watch `HEAD`, `main`, and `c1` come to life.
