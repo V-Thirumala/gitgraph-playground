@@ -54,8 +54,23 @@ export function handleCommit(state: RepoState, parsed: ParsedCommand): CommandRe
     }
   }
 
-  const message = typeof parsed.flags.m === 'string'
+  if (parsed.flags.m === true || parsed.flags.message === true) {
+    return {
+      ok: false,
+      state,
+      explanation: 'Missing commit message after -m / --message.',
+      error: 'error: switch `m` requires a value',
+    }
+  }
+
+  const rawMsg = typeof parsed.flags.m === 'string'
     ? parsed.flags.m
+    : typeof parsed.flags.message === 'string'
+      ? parsed.flags.message
+      : undefined
+
+  const message = rawMsg !== undefined
+    ? rawMsg
     : isAmend
       ? (next.commits[headCommitId]?.message ?? 'Amended commit')
       : `Commit ${next.nextCommitNum}`

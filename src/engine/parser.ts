@@ -73,24 +73,33 @@ export function parseCommand(raw: string): ParsedCommand | null {
   for (let i = 2; i < tokens.length; i++) {
     const tok = tokens[i]!
     if (tok.startsWith('--')) {
-      const key = tok.slice(2)
-      flags[key] = true
+      const rawFlag = tok.slice(2)
+      const eqIdx = rawFlag.indexOf('=')
+      if (eqIdx !== -1) {
+        flags[rawFlag.slice(0, eqIdx)] = rawFlag.slice(eqIdx + 1)
+      } else if (rawFlag === 'message' && i + 1 < tokens.length) {
+        flags[rawFlag] = tokens[i + 1]!
+        i += 1
+      } else {
+        flags[rawFlag] = true
+      }
     } else if (tok.startsWith('-') && tok.length > 1) {
       const key = tok.slice(1)
-      if (key.length > 1) {
-        for (const ch of key) {
-          if ((ch === 'm' || ch === 'n') && i + 1 < tokens.length) {
+      for (let j = 0; j < key.length; j++) {
+        const ch = key[j]!
+        if (ch === 'm' || ch === 'n') {
+          if (j + 1 < key.length) {
+            flags[ch] = key.slice(j + 1)
+            break
+          } else if (i + 1 < tokens.length) {
             flags[ch] = tokens[i + 1]!
             i += 1
           } else {
             flags[ch] = true
           }
+        } else {
+          flags[ch] = true
         }
-      } else if ((key === 'm' || key === 'n') && i + 1 < tokens.length) {
-        flags[key] = tokens[i + 1]!
-        i += 1
-      } else {
-        flags[key] = true
       }
     } else {
       args.push(tok)

@@ -260,5 +260,13 @@ test.describe('GitGraph Playground Real-Browser E2E', () => {
     await expect(page.getByText('DETACHED HEAD')).toBeVisible()
     await runTerminal(page, 'git log --oneline')
     await expect(page.getByText('tag: v1.0')).toBeVisible()
+
+    // Switch back to main, create untracked file, hard reset to HEAD~1 (keeps untracked), then rescue via HEAD@{1}
+    await runTerminal(page, 'git switch main')
+    await runTerminal(page, 'touch keep.ts "untracked"')
+    await runTerminal(page, 'git reset --hard HEAD~1')
+    await expect(page.getByText('keep.ts (untracked)')).toBeVisible()
+    await runTerminal(page, 'git reset --hard HEAD@{1}')
+    await expect(page.getByText('Reset (hard) HEAD from c1 to c2.')).toBeVisible()
   })
 })

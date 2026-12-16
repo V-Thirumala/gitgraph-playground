@@ -460,4 +460,172 @@ describe('Git Commands Regression Suite', () => {
     expect(executeCommand(rebConf, 'git status').ok).toBe(true)
     expect(executeCommand(rebConf, 'git rebase --abort').ok).toBe(true)
   })
+
+  it('git rebase does not rewrite commits when target is already an ancestor of HEAD', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch a.ts "a"').state
+    state = executeCommand(state, 'git add a.ts').state
+    state = executeCommand(state, 'git commit -m "feat 1"').state
+    const tipBefore = getHeadCommitId(state)
+
+    const res = executeCommand(state, 'git rebase main')
+    expect(res.ok).toBe(true)
+    expect(res.state.branches['feat']).toBe(tipBefore)
+    expect(res.state.commitOrder).toEqual(['c1', 'c2'])
+    expect(res.explanation.toLowerCase()).toContain('up to date')
+  })
+
+  it('git rebase detects modify/delete and delete/modify conflicts', () => {
+    // Modify/delete: main deletes f.ts, feat modifies f.ts
+    let s1 = createInitialState()
+    s1 = executeCommand(s1, 'touch f.ts "base"').state
+    s1 = executeCommand(s1, 'git add f.ts').state
+    s1 = executeCommand(s1, 'git commit -m "base"').state
+    s1 = executeCommand(s1, 'git switch -c feat').state
+    s1 = executeCommand(s1, 'edit f.ts "feat-mod"').state
+    s1 = executeCommand(s1, 'git add f.ts').state
+    s1 = executeCommand(s1, 'git commit -m "feat mod"').state
+    s1 = executeCommand(s1, 'git switch main').state
+    s1 = executeCommand(s1, 'git rm f.ts').state
+    s1 = executeCommand(s1, 'git commit -m "main del"').state
+    s1 = executeCommand(s1, 'git switch feat').state
+
+    const modDel = executeCommand(s1, 'git rebase main')
+    expect(modDel.ok).toBe(true)
+    expect(modDel.state.pendingRebaseConflict?.conflictFiles).toContain('f.ts')
+
+    // Delete/modify: main modifies g.ts, feat deletes g.ts
+    let s2 = createInitialState()
+    s2 = executeCommand(s2, 'touch g.ts "base"').state
+    s2 = executeCommand(s2, 'git add g.ts').state
+    s2 = executeCommand(s2, 'git commit -m "base"').state
+    s2 = executeCommand(s2, 'git switch -c feat').state
+    s2 = executeCommand(s2, 'git rm g.ts').state
+    s2 = executeCommand(s2, 'git commit -m "feat del"').state
+    s2 = executeCommand(s2, 'git switch main').state
+    s2 = executeCommand(s2, 'edit g.ts "main-mod"').state
+    s2 = executeCommand(s2, 'git add g.ts').state
+    s2 = executeCommand(s2, 'git commit -m "main mod"').state
+    s2 = executeCommand(s2, 'git switch feat').state
+
+    const delMod = executeCommand(s2, 'git rebase main')
+    expect(delMod.ok).toBe(true)
+    expect(delMod.state.pendingRebaseConflict?.conflictFiles).toContain('g.ts')
+  })
+
+  it('resolveMergeConflict for squash does not skip nextCommitNum', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch app.ts "base"').state
+    state = executeCommand(state, 'git add app.ts').state
+    state = executeCommand(state, 'git commit -m "base"').state
+    state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'edit app.ts "feat"').state
+    state = executeCommand(state, 'git add app.ts').state
+    state = executeCommand(state, 'git commit -m "feat"').state
+    state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'edit app.ts "main"').state
+    state = executeCommand(state, 'git add app.ts').state
+    state = executeCommand(state, 'git commit -m "main"').state
+
+    const numBefore = state.nextCommitNum
+    const squashRes = executeCommand(state, 'git merge --squash feat')
+    const resolved = resolveMergeConflict(squashRes.state, 'theirs')
+    expect(resolved.state.nextCommitNum).toBe(numBefore)
+  })
+
+  it('git reset --hard preserves untracked and gitignore-ignored files', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'ignore *.log').state
+    state = executeCommand(state, 'git add .gitignore').state
+    state = executeCommand(state, 'git commit -m "add gitignore"').state
+
+    state = executeCommand(state, 'touch untracked.ts "keep-me"').state
+    state = executeCommand(state, 'touch debug.log "log-data"').state
+    state = executeCommand(state, 'edit README.md "dirty-tracked"').state
+
+    const resetRes = executeCommand(state, 'git reset --hard HEAD~1')
+    expect(resetRes.ok).toBe(true)
+    expect(resetRes.state.workingTree['untracked.ts']).toBe('untracked')
+    expect(resetRes.state.workingContents?.['untracked.ts']).toBe('keep-me')
+    expect(resetRes.state.workingTree['debug.log']).toBe('untracked')
+    expect(resetRes.state.workingContents?.['debug.log']).toBe('log-data')
+    expect(resetRes.state.workingTree['README.md']).toBe('clean')
+    expect(resetRes.state.workingContents?.['README.md']).toBeUndefined()
+  })
+
+  it('git stash pop/apply/drop honors stash@{n} index argument and rejects invalid indices', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch first.ts "1"').state
+    state = executeCommand(state, 'git stash').state
+    state = executeCommand(state, 'touch second.ts "2"').state
+    state = executeCommand(state, 'git stash').state
+    // stash[0] is second.ts, stash[1] is first.ts
+
+    const applied = executeCommand(state, 'git stash apply stash@{1}')
+    expect(applied.ok).toBe(true)
+    expect(applied.state.workingTree['first.ts']).toBe('untracked')
+    expect(applied.state.workingTree['second.ts']).toBeUndefined()
+    expect(applied.state.stash).toHaveLength(2)
+
+    const popped = executeCommand(state, 'git stash pop stash@{1}')
+    expect(popped.ok).toBe(true)
+    expect(popped.state.workingTree['first.ts']).toBe('untracked')
+    expect(popped.state.stash).toHaveLength(1)
+
+    const dropped = executeCommand(popped.state, 'git stash drop stash@{0}')
+    expect(dropped.ok).toBe(true)
+    expect(dropped.state.stash).toHaveLength(0)
+
+    expect(executeCommand(state, 'git stash pop stash@{9}').ok).toBe(false)
+  })
+
+  it('git diff excludes gitignore-ignored untracked files', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'ignore *.log').state
+    state = executeCommand(state, 'git add .gitignore').state
+    state = executeCommand(state, 'git commit -m "ignore logs"').state
+    state = executeCommand(state, 'touch debug.log "secret log"').state
+
+    const diffRes = executeCommand(state, 'git diff')
+    expect(diffRes.ok).toBe(true)
+    expect(diffRes.output).toBe('  (no file changes)')
+    expect(diffRes.output).not.toContain('debug.log')
+  })
+
+  it('resolveRef resolves HEAD@{n} reflog references in git show and git reset', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch a.ts "1"').state
+    state = executeCommand(state, 'git add a.ts').state
+    state = executeCommand(state, 'git commit -m "second"').state
+    state = executeCommand(state, 'git reset --hard HEAD~1').state
+
+    expect(resolveRef(state, 'HEAD@{0}')).toBe('c1')
+    expect(resolveRef(state, 'HEAD@{1}')).toBe('c2')
+
+    const showRes = executeCommand(state, 'git show HEAD@{1}')
+    expect(showRes.ok).toBe(true)
+    expect(showRes.output).toContain('commit c2')
+
+    const rescueRes = executeCommand(state, 'git reset --hard HEAD@{1}')
+    expect(rescueRes.ok).toBe(true)
+    expect(rescueRes.state.branches['main']).toBe('c2')
+  })
+
+  it('parses --key=value and attached short flags like -n2, and rejects git commit -m without a value', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch f.ts "1"').state
+    state = executeCommand(state, 'git add f.ts').state
+
+    const missingMsg = executeCommand(state, 'git commit -m')
+    expect(missingMsg.ok).toBe(false)
+
+    const eqMsg = executeCommand(state, 'git commit --message="via equals"')
+    expect(eqMsg.ok).toBe(true)
+    expect(eqMsg.state.commits['c2']?.message).toBe('via equals')
+
+    const logRes = executeCommand(eqMsg.state, 'git log --oneline -n1')
+    expect(logRes.ok).toBe(true)
+    expect(logRes.output?.split('\n')).toHaveLength(1)
+  })
 })

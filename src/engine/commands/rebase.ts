@@ -20,12 +20,28 @@ function findRebaseConflicts(state: RepoState, currentTipId: string, origId: str
   if (!orig) return []
   const origParentTree = orig.parentIds[0] ? (state.commits[orig.parentIds[0]]?.tree ?? {}) : {}
 
-  return Object.keys(orig.tree).filter((f) => {
-    if (!(f in tipTree)) return false
-    const changedInOrig = !(f in origParentTree) || orig.tree[f] !== origParentTree[f]
-    const changedInTip = !(f in origParentTree) || tipTree[f] !== origParentTree[f]
-    return changedInOrig && changedInTip && tipTree[f] !== orig.tree[f]
-  })
+  const allFiles = new Set([...Object.keys(orig.tree), ...Object.keys(origParentTree)])
+  const conflicts: string[] = []
+
+  for (const f of allFiles) {
+    const inOrig = f in orig.tree
+    const inTip = f in tipTree
+    const inParent = f in origParentTree
+
+    if (inOrig && inTip) {
+      const changedInOrig = !inParent || orig.tree[f] !== origParentTree[f]
+      const changedInTip = !inParent || tipTree[f] !== origParentTree[f]
+      if (changedInOrig && changedInTip && tipTree[f] !== orig.tree[f]) {
+        conflicts.push(f)
+      }
+    } else if (inParent) {
+      if ((inOrig && !inTip && orig.tree[f] !== origParentTree[f]) || (!inOrig && inTip && tipTree[f] !== origParentTree[f])) {
+        conflicts.push(f)
+      }
+    }
+  }
+
+  return conflicts
 }
 
 function buildRebaseConflictPreviews(
@@ -34,12 +50,14 @@ function buildRebaseConflictPreviews(
   pausedCommitId: string,
   conflictFiles: string[],
 ): Record<string, string> {
+  const tipTree = state.commits[currentTipId]?.tree ?? {}
+  const origTree = state.commits[pausedCommitId]?.tree ?? {}
   const tipContents = state.commits[currentTipId]?.contents ?? {}
   const origContents = state.commits[pausedCommitId]?.contents ?? {}
   const previews: Record<string, string> = {}
   for (const f of conflictFiles) {
-    const ours = tipContents[f] ?? `// ${f} (HEAD)`
-    const theirs = origContents[f] ?? `// ${f} (${pausedCommitId})`
+    const ours = f in tipTree ? (tipContents[f] ?? `// ${f} (HEAD)`) : '(deleted)'
+    const theirs = f in origTree ? (origContents[f] ?? `// ${f} (${pausedCommitId})`) : '(deleted)'
     previews[f] = `<<<<<<< HEAD\n${ours}\n=======\n${theirs}\n>>>>>>> ${pausedCommitId}`
   }
   return previews
@@ -229,6 +247,9 @@ export function handleRebase(state: RepoState, parsed: ParsedCommand): CommandRe
   }
 
   const headId = getHeadCommitId(state)
+  if (headId && collectAncestors(state, headId).has(targetId)) {
+    return { ok: true, state, explanation: `Current branch is already up to date with "${targetRef}".` }
+  }
   const targetAncestors = collectAncestors(state, targetId)
 
   const toReplay: string[] = []

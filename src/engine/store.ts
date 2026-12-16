@@ -112,7 +112,14 @@ export function resolveRef(state: RepoState, ref: string): string | null {
   }
 
   let commitId: string | null = null
-  if (base === 'HEAD') {
+  const reflogMatch = base.match(/^HEAD@\{(\d+)\}$/)
+  if (reflogMatch) {
+    const idx = Number.parseInt(reflogMatch[1]!, 10)
+    const entry = state.reflog[state.reflog.length - 1 - idx]
+    if (entry?.headAfter && state.commits[entry.headAfter]) {
+      commitId = entry.headAfter
+    }
+  } else if (base === 'HEAD') {
     commitId = getHeadCommitId(state)
   } else if (state.branches[base]) {
     commitId = state.branches[base]

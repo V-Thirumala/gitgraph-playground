@@ -319,11 +319,42 @@ export function resolveMergeConflict(
 
   const next = cloneState(state)
   const headId = getHeadCommitId(next)
-  const mergeId = `c${next.nextCommitNum}`
-  next.nextCommitNum += 1
-
   const headTree = next.commits[headId]?.tree ?? {}
   const headContents = next.commits[headId]?.contents ?? {}
+
+  if (conflict.kind === 'squash') {
+    const targetTree = next.commits[conflict.targetId]?.tree ?? {}
+    const targetContents = next.commits[conflict.targetId]?.contents ?? {}
+    const { mergedTree, mergedContents } = buildThreeWayMerge(next, headId, conflict.targetId)
+    for (const f of conflict.files) {
+      if (strategy === 'ours') {
+        if (f in headTree) mergedTree[f] = headTree[f]!
+        else delete mergedTree[f]
+        if (headContents[f] !== undefined) mergedContents[f] = headContents[f]!
+        else delete mergedContents[f]
+      } else if (strategy === 'theirs') {
+        if (f in targetTree) mergedTree[f] = targetTree[f]!
+        else delete mergedTree[f]
+        if (targetContents[f] !== undefined) mergedContents[f] = targetContents[f]!
+        else delete mergedContents[f]
+      } else {
+        mergedTree[f] = 'squash-merged'
+        const combined = `${headContents[f] ?? ''}\n${targetContents[f] ?? ''}`.trim()
+        if (combined) mergedContents[f] = combined
+        else delete mergedContents[f]
+      }
+    }
+    delete next.pendingConflict
+    const stagedCount = stageSquashChanges(next, headId, mergedTree, mergedContents)
+    return {
+      ok: true,
+      state: next,
+      explanation: `Resolved squash merge conflict (${strategy}) and staged ${stagedCount} change(s). Run "git commit" to finish.`,
+    }
+  }
+
+  const mergeId = `c${next.nextCommitNum}`
+  next.nextCommitNum += 1
 
   if (conflict.kind === 'cherry-pick' || conflict.kind === 'revert') {
     const theirsTree = conflict.theirsTree ?? {}
@@ -433,15 +464,6 @@ export function resolveMergeConflict(
   }
 
   delete next.pendingConflict
-
-  if (conflict.kind === 'squash') {
-    const stagedCount = stageSquashChanges(next, headId, mergedTree, mergedContents)
-    return {
-      ok: true,
-      state: next,
-      explanation: `Resolved squash merge conflict (${strategy}) and staged ${stagedCount} change(s). Run "git commit" to finish.`,
-    }
-  }
 
   next.commits[mergeId] = {
     id: mergeId,

@@ -32,6 +32,14 @@ function restoreStashEntry(next: RepoState, entry: StashEntry) {
   }
 }
 
+function parseStashIndex(arg: string | undefined, stashLength: number): number | null {
+  if (!arg) return 0
+  const match = arg.match(/^(?:stash@\{)?(\d+)\}?$/)
+  if (!match) return null
+  const idx = Number.parseInt(match[1]!, 10)
+  return idx >= 0 && idx < stashLength ? idx : null
+}
+
 export function handleStash(state: RepoState, parsed: ParsedCommand): CommandResult {
   const sub = parsed.args[0]
 
@@ -52,8 +60,12 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
     if (state.stash.length === 0) {
       return { ok: false, state, explanation: 'No stash entries found.', error: 'error: No stash entries found.' }
     }
+    const idx = parseStashIndex(parsed.args[1], state.stash.length)
+    if (idx === null) {
+      return { ok: false, state, explanation: `Invalid stash reference "${parsed.args[1]}".`, error: `error: ${parsed.args[1]} is not a valid reference` }
+    }
     const next = cloneState(state)
-    const entry = sub === 'pop' ? next.stash.shift()! : next.stash[0]!
+    const entry = sub === 'pop' ? next.stash.splice(idx, 1)[0]! : next.stash[idx]!
     restoreStashEntry(next, entry)
     return {
       ok: true,
@@ -64,8 +76,8 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
           : `Applied "${entry.message}" from stash while keeping it in the stash list.`,
       output:
         sub === 'pop'
-          ? `Dropped stash@{0} (${entry.id})`
-          : `Applied stash@{0} (${entry.id})`,
+          ? `Dropped stash@{${idx}} (${entry.id})`
+          : `Applied stash@{${idx}} (${entry.id})`,
     }
   }
 
@@ -73,13 +85,17 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
     if (state.stash.length === 0) {
       return { ok: false, state, explanation: 'No stash entries found.', error: 'error: No stash entries found.' }
     }
+    const idx = parseStashIndex(parsed.args[1], state.stash.length)
+    if (idx === null) {
+      return { ok: false, state, explanation: `Invalid stash reference "${parsed.args[1]}".`, error: `error: ${parsed.args[1]} is not a valid reference` }
+    }
     const next = cloneState(state)
-    const entry = next.stash.shift()!
+    const entry = next.stash.splice(idx, 1)[0]!
     return {
       ok: true,
       state: next,
-      explanation: `Dropped stash@{0} ("${entry.message}").`,
-      output: `Dropped stash@{0} (${entry.id})`,
+      explanation: `Dropped stash@{${idx}} ("${entry.message}").`,
+      output: `Dropped stash@{${idx}} (${entry.id})`,
     }
   }
 

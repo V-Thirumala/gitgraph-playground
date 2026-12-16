@@ -225,8 +225,15 @@ export function useGitPlayground() {
       const targetRef = parsed.args[0] ?? 'main'
       const items = getRebasePlan(state.value, targetRef)
       if (items.length === 0) {
-        u.lastExplanation = `Nothing to rebase onto "${targetRef}".`
+        const msg = `Nothing to rebase onto "${targetRef}".`
+        u.lastExplanation = msg
         u.lastCommandOk = false
+        u.terminalLog.push({
+          id: entryCounter++,
+          command: trimmed,
+          ok: false,
+          error: msg,
+        })
       } else {
         u.pendingRebase = { targetRef, items }
       }

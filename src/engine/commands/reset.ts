@@ -65,10 +65,19 @@ export function handleReset(state: RepoState, parsed: ParsedCommand): CommandRes
   } else if (mode === 'hard') {
     next.stagingArea = {}
     next.stagedContents = {}
-    const restoredTree: Record<string, 'clean'> = {}
+    const restoredTree: Record<string, 'clean' | 'untracked'> = {}
     const restoredContents: Record<string, string> = {}
+    const targetTree = next.commits[targetId]?.tree ?? {}
     const targetContents = next.commits[targetId]?.contents ?? {}
-    for (const file of Object.keys(next.commits[targetId]?.tree ?? {})) {
+    for (const [file, status] of Object.entries(next.workingTree)) {
+      if (status === 'untracked' && !(file in targetTree)) {
+        restoredTree[file] = 'untracked'
+        if (next.workingContents?.[file] !== undefined) {
+          restoredContents[file] = next.workingContents[file]!
+        }
+      }
+    }
+    for (const file of Object.keys(targetTree)) {
       restoredTree[file] = 'clean'
       if (file in targetContents) {
         restoredContents[file] = targetContents[file]!

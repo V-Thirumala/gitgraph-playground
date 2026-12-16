@@ -130,5 +130,16 @@ describe('useGitPlayground', () => {
     expect(pg.lastExplanation.value).toContain('Not a git repository')
     expect(pg.terminalLog.value).toHaveLength(1)
     expect(pg.terminalLog.value[0]?.ok).toBe(false)
+
+    // Also logs to terminalLog when initialized but nothing to rebase
+    pg.run('git init')
+    pg.run('touch a.ts')
+    pg.run('git add a.ts')
+    pg.run('git commit -m "c1"')
+    const logLenBefore = pg.terminalLog.value.length
+    pg.run('git rebase -i main')
+    expect(pg.lastCommandOk.value).toBe(false)
+    expect(pg.terminalLog.value).toHaveLength(logLenBefore + 1)
+    expect(pg.terminalLog.value[logLenBefore]?.ok).toBe(false)
   })
 })

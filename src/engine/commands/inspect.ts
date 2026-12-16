@@ -1,3 +1,4 @@
+import { isFileIgnored } from '../ignore'
 import { resolveRef } from '../store'
 import type { CommandResult, ParsedCommand, RepoState } from '../types'
 
@@ -228,7 +229,9 @@ export function handleDiff(state: RepoState, parsed: ParsedCommand): CommandResu
         workingSnapshot[file] = headTree[file]!
       }
     } else if (status === 'untracked') {
-      workingSnapshot[file] = `untracked:${file}`
+      if (!isFileIgnored(file, state.ignorePatterns, status)) {
+        workingSnapshot[file] = `untracked:${file}`
+      }
     } else if (status === 'modified') {
       workingSnapshot[file] = `modified:${file}`
     }
