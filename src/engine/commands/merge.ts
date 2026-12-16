@@ -42,6 +42,48 @@ function findCommonAncestor(state: RepoState, idA: string, idB: string): string 
   return null
 }
 
+function buildThreeWayMerge(
+  next: RepoState,
+  headId: string,
+  targetId: string,
+): { mergedTree: Record<string, string>; mergedContents: Record<string, string> } {
+  const headTree = next.commits[headId]?.tree ?? {}
+  const targetTree = next.commits[targetId]?.tree ?? {}
+  const baseId = findCommonAncestor(next, headId, targetId)
+  const baseTree = baseId ? (next.commits[baseId]?.tree ?? {}) : {}
+  const headContents = next.commits[headId]?.contents ?? {}
+  const targetContents = next.commits[targetId]?.contents ?? {}
+  const baseContents = baseId ? (next.commits[baseId]?.contents ?? {}) : {}
+
+  const mergedTree: Record<string, string> = { ...headTree }
+  const mergedContents: Record<string, string> = { ...headContents }
+
+  for (const file of Object.keys(targetTree)) {
+    const changedInTarget =
+      !(file in baseTree) ||
+      targetTree[file] !== baseTree[file] ||
+      targetContents[file] !== baseContents[file]
+    if (changedInTarget) {
+      mergedTree[file] = targetTree[file]!
+      if (targetContents[file] !== undefined) {
+        mergedContents[file] = targetContents[file]!
+      } else {
+        delete mergedContents[file]
+      }
+    }
+  }
+  for (const file of Object.keys(baseTree)) {
+    const deletedInTarget = !(file in targetTree)
+    const untouchedInHead = headTree[file] === baseTree[file] && headContents[file] === baseContents[file]
+    if (deletedInTarget && untouchedInHead) {
+      delete mergedTree[file]
+      delete mergedContents[file]
+    }
+  }
+
+  return { mergedTree, mergedContents }
+}
+
 export function applyMergeOrConflict(
   next: RepoState,
   headId: string,
@@ -88,35 +130,7 @@ export function applyMergeOrConflict(
 
   const mergeId = `c${next.nextCommitNum}`
   next.nextCommitNum += 1
-  const headContents = next.commits[headId]?.contents ?? {}
-  const targetContents = next.commits[targetId]?.contents ?? {}
-  const baseContents = baseId ? (next.commits[baseId]?.contents ?? {}) : {}
-
-  const mergedTree: Record<string, string> = { ...headTree }
-  const mergedContents: Record<string, string> = { ...headContents }
-
-  for (const file of Object.keys(targetTree)) {
-    const changedInTarget =
-      !(file in baseTree) ||
-      targetTree[file] !== baseTree[file] ||
-      targetContents[file] !== baseContents[file]
-    if (changedInTarget) {
-      mergedTree[file] = targetTree[file]!
-      if (targetContents[file] !== undefined) {
-        mergedContents[file] = targetContents[file]!
-      } else {
-        delete mergedContents[file]
-      }
-    }
-  }
-  for (const file of Object.keys(baseTree)) {
-    const deletedInTarget = !(file in targetTree)
-    const untouchedInHead = headTree[file] === baseTree[file] && headContents[file] === baseContents[file]
-    if (deletedInTarget && untouchedInHead) {
-      delete mergedTree[file]
-      delete mergedContents[file]
-    }
-  }
+  const { mergedTree, mergedContents } = buildThreeWayMerge(next, headId, targetId)
 
   next.commits[mergeId] = {
     id: mergeId,
@@ -330,30 +344,41 @@ export function resolveMergeConflict(
 
   const targetTree = next.commits[conflict.targetId]?.tree ?? {}
   const targetContents = next.commits[conflict.targetId]?.contents ?? {}
-  const mergedContents: Record<string, string> =
-    strategy === 'ours'
-      ? { ...targetContents, ...headContents }
-      : strategy === 'theirs'
-        ? { ...headContents, ...targetContents }
-        : {
-            ...headContents,
-            ...targetContents,
-            ...Object.fromEntries(
-              conflict.files
-                .filter((f) => headContents[f] !== undefined || targetContents[f] !== undefined)
-                .map((f) => [f, `${headContents[f] ?? ''}\n${targetContents[f] ?? ''}`.trim()]),
-            ),
-          }
-  const mergedTree: Record<string, string> =
-    strategy === 'ours'
-      ? { ...targetTree, ...headTree }
-      : strategy === 'theirs'
-        ? { ...headTree, ...targetTree }
-        : {
-            ...headTree,
-            ...targetTree,
-            ...Object.fromEntries(conflict.files.map((f) => [f, mergeId])),
-          }
+  const { mergedTree, mergedContents } = buildThreeWayMerge(next, headId, conflict.targetId)
+
+  for (const f of conflict.files) {
+    if (strategy === 'ours') {
+      if (f in headTree) {
+        mergedTree[f] = headTree[f]!
+      } else {
+        delete mergedTree[f]
+      }
+      if (headContents[f] !== undefined) {
+        mergedContents[f] = headContents[f]!
+      } else {
+        delete mergedContents[f]
+      }
+    } else if (strategy === 'theirs') {
+      if (f in targetTree) {
+        mergedTree[f] = targetTree[f]!
+      } else {
+        delete mergedTree[f]
+      }
+      if (targetContents[f] !== undefined) {
+        mergedContents[f] = targetContents[f]!
+      } else {
+        delete mergedContents[f]
+      }
+    } else {
+      mergedTree[f] = mergeId
+      const combined = `${headContents[f] ?? ''}\n${targetContents[f] ?? ''}`.trim()
+      if (combined) {
+        mergedContents[f] = combined
+      } else {
+        delete mergedContents[f]
+      }
+    }
+  }
 
   next.commits[mergeId] = {
     id: mergeId,

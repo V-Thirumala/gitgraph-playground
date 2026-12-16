@@ -74,6 +74,10 @@ export function handleCommit(state: RepoState, parsed: ParsedCommand): CommandRe
     if (stagedStatus === 'deleted') {
       delete newTree[file]
       delete newContents[file]
+      if (next.workingTree[file] === 'clean') {
+        delete next.workingTree[file]
+        delete next.workingContents?.[file]
+      }
     } else {
       newTree[file] = newId
       if (next.stagedContents?.[file] !== undefined) {

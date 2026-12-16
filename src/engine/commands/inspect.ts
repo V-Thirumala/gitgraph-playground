@@ -230,6 +230,7 @@ export function handleDiff(state: RepoState, parsed: ParsedCommand): CommandResu
   }
 
   for (const [file, stagedStatus] of Object.entries(state.stagingArea)) {
+    if (state.workingTree[file] === 'deleted') continue
     if (stagedStatus === 'deleted') {
       delete workingSnapshot[file]
     } else {
@@ -239,7 +240,16 @@ export function handleDiff(state: RepoState, parsed: ParsedCommand): CommandResu
 
   const diff = diffTrees(headTree, workingSnapshot)
   const headContents = headId ? (state.commits[headId]?.contents ?? {}) : {}
-  const targetContents = { ...headContents, ...(state.stagedContents ?? {}), ...(state.workingContents ?? {}) }
+  const targetContents: Record<string, string> = {
+    ...headContents,
+    ...(state.stagedContents ?? {}),
+    ...(state.workingContents ?? {}),
+  }
+  for (const file of Object.keys(targetContents)) {
+    if (!(file in workingSnapshot)) {
+      delete targetContents[file]
+    }
+  }
   return {
     ok: true,
     state,

@@ -45,23 +45,15 @@ function buildRebaseConflictPreviews(
   return previews
 }
 
-function replayCommit(
-  next: RepoState,
-  currentTip: string,
-  origId: string,
-  conflictFiles: string[] = [],
-  strategy: 'ours' | 'theirs' | 'both' = 'theirs',
-): string {
-  const orig = next.commits[origId]!
-  const origParent = orig.parentIds[0] ? next.commits[orig.parentIds[0]] : undefined
+function applyCommitDiff(
+  targetTree: Record<string, string>,
+  targetContents: Record<string, string>,
+  orig: CommitNode,
+  origParent: CommitNode | undefined,
+  commitIdForUpdates: string,
+): void {
   const origParentTree = origParent?.tree ?? {}
   const origParentContents = origParent?.contents ?? {}
-  const tipCommit = next.commits[currentTip]
-  const newId = `c${next.nextCommitNum}`
-  next.nextCommitNum += 1
-
-  const mergedTree: Record<string, string> = { ...(tipCommit?.tree ?? {}) }
-  const mergedContents: Record<string, string> = { ...(tipCommit?.contents ?? {}) }
 
   for (const file of Object.keys(orig.tree)) {
     const addedOrModified =
@@ -69,25 +61,53 @@ function replayCommit(
       orig.tree[file] !== origParentTree[file] ||
       orig.contents?.[file] !== origParentContents[file]
     if (addedOrModified) {
-      mergedTree[file] = newId
+      targetTree[file] = commitIdForUpdates
       if (orig.contents?.[file] !== undefined) {
-        mergedContents[file] = orig.contents[file]!
+        targetContents[file] = orig.contents[file]!
       } else {
-        delete mergedContents[file]
+        delete targetContents[file]
       }
     }
   }
   for (const file of Object.keys(origParentTree)) {
     if (!(file in orig.tree)) {
-      delete mergedTree[file]
-      delete mergedContents[file]
+      delete targetTree[file]
+      delete targetContents[file]
     }
   }
+}
+
+function replayCommit(
+  next: RepoState,
+  currentTip: string,
+  origId: string,
+  conflictFiles: string[] = [],
+  strategy: 'ours' | 'theirs' | 'both' = 'theirs',
+  messageOverride?: string,
+): string {
+  const orig = next.commits[origId]!
+  const origParent = orig.parentIds[0] ? next.commits[orig.parentIds[0]] : undefined
+  const tipCommit = next.commits[currentTip]
+  const newId = `c${next.nextCommitNum}`
+  next.nextCommitNum += 1
+
+  const mergedTree: Record<string, string> = { ...(tipCommit?.tree ?? {}) }
+  const mergedContents: Record<string, string> = { ...(tipCommit?.contents ?? {}) }
+
+  applyCommitDiff(mergedTree, mergedContents, orig, origParent, newId)
 
   for (const f of conflictFiles) {
     if (strategy === 'ours') {
-      if (tipCommit?.tree[f] !== undefined) mergedTree[f] = tipCommit.tree[f]!
-      if (tipCommit?.contents?.[f] !== undefined) mergedContents[f] = tipCommit.contents[f]!
+      if (tipCommit?.tree[f] !== undefined) {
+        mergedTree[f] = tipCommit.tree[f]!
+      } else {
+        delete mergedTree[f]
+      }
+      if (tipCommit?.contents?.[f] !== undefined) {
+        mergedContents[f] = tipCommit.contents[f]!
+      } else {
+        delete mergedContents[f]
+      }
     } else if (strategy === 'both') {
       mergedTree[f] = newId
       const oursText = tipCommit?.contents?.[f] ?? ''
@@ -100,7 +120,7 @@ function replayCommit(
 
   next.commits[newId] = {
     id: newId,
-    message: orig.message,
+    message: messageOverride ?? orig.message,
     parentIds: [currentTip],
     timestamp: Date.now(),
     tree: mergedTree,
@@ -219,6 +239,27 @@ export function handleRebase(state: RepoState, parsed: ParsedCommand): CommandRe
   }
 
   if (toReplay.length === 0) {
+    if (headId !== targetId) {
+      const next = cloneState(state)
+      if (next.head.type === 'branch') {
+        next.branches[next.head.ref] = targetId
+      } else {
+        next.head = { type: 'detached', commitId: targetId }
+      }
+      syncWorkingTreeToCommit(next, targetId)
+      next.reflog.push({
+        id: `r${next.reflog.length + 1}`,
+        headBefore: headId,
+        headAfter: targetId,
+        command: `git rebase ${targetRef}`,
+        description: `Fast-forwarded to ${targetRef} (${targetId})`,
+      })
+      return {
+        ok: true,
+        state: next,
+        explanation: `Fast-forwarded current branch to ${targetRef} (${targetId}).`,
+      }
+    }
     return { ok: true, state, explanation: `Current branch is already up to date with "${targetRef}".` }
   }
 
@@ -313,35 +354,30 @@ export function applyInteractiveRebase(
     const orig = next.commits[item.id]
     if (!orig) continue
 
-    if (item.action === 'squash' && lastCreatedId && next.commits[lastCreatedId]) {
-      next.commits[lastCreatedId]!.message = item.message
-      next.commits[lastCreatedId]!.tree = {
-        ...next.commits[lastCreatedId]!.tree,
-        ...orig.tree,
-      }
-      if (orig.contents) {
-        next.commits[lastCreatedId]!.contents = {
-          ...(next.commits[lastCreatedId]!.contents ?? {}),
-          ...orig.contents,
+    if (item.action === 'squash') {
+      if (!lastCreatedId || !next.commits[lastCreatedId]) {
+        return {
+          ok: false,
+          state,
+          explanation: 'Cannot squash the first commit — pick or reword a commit before squashing.',
+          error: 'fatal: cannot squash without a previous commit',
         }
+      }
+      const targetCommit = next.commits[lastCreatedId]!
+      const origParent = orig.parentIds[0] ? next.commits[orig.parentIds[0]] : undefined
+      const squashedContents = { ...(targetCommit.contents ?? {}) }
+      applyCommitDiff(targetCommit.tree, squashedContents, orig, origParent, lastCreatedId)
+      targetCommit.message = item.message
+      if (Object.keys(squashedContents).length > 0) {
+        targetCommit.contents = squashedContents
+      } else {
+        delete targetCommit.contents
       }
       continue
     }
 
-    const newId = `c${next.nextCommitNum}`
-    next.nextCommitNum += 1
-    next.commits[newId] = {
-      id: newId,
-      message: item.message,
-      parentIds: [currentTip],
-      timestamp: Date.now(),
-      tree: { ...orig.tree },
-      ...(orig.contents ? { contents: { ...orig.contents } } : {}),
-      copiedFromId: item.id,
-    }
-    next.commitOrder.push(newId)
-    currentTip = newId
-    lastCreatedId = newId
+    currentTip = replayCommit(next, currentTip, item.id, [], 'theirs', item.message)
+    lastCreatedId = currentTip
   }
 
   if (next.head.type === 'branch') {

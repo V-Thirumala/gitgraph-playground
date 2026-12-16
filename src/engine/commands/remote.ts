@@ -181,6 +181,10 @@ export function cloneFromRemote(
   }
 
   const next = cloneState(source)
+  delete next.pendingConflict
+  delete next.pendingRebaseConflict
+  delete next.bisect
+  next.stash = []
   next.workingTree = {}
   next.workingContents = {}
   next.stagingArea = {}
@@ -190,7 +194,17 @@ export function cloneFromRemote(
   for (const [branch, cid] of Object.entries(next.remoteBranches)) {
     next.trackingBranches[`origin/${branch}`] = cid
   }
-  syncWorkingTreeToCommit(next, getHeadCommitId(next))
+  const headCommitId = getHeadCommitId(next)
+  next.reflog = [
+    {
+      id: 'r1',
+      headBefore: 'none',
+      headAfter: headCommitId || 'none',
+      command: `git clone ${url}`,
+      description: `Cloned repository from ${url}`,
+    },
+  ]
+  syncWorkingTreeToCommit(next, headCommitId)
 
   return {
     ok: true,

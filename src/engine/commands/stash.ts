@@ -11,6 +11,17 @@ function restoreStashEntry(next: RepoState, entry: StashEntry) {
   if (entry.stagedContents) {
     next.stagedContents = { ...(next.stagedContents ?? {}), ...entry.stagedContents }
   }
+  for (const [file, status] of Object.entries(entry.workingTree)) {
+    if (status === 'deleted') {
+      delete next.workingContents?.[file]
+    }
+  }
+  for (const [file, stagedStatus] of Object.entries(entry.stagingArea)) {
+    if (stagedStatus === 'deleted' && !(file in entry.workingTree)) {
+      delete next.workingTree[file]
+      delete next.workingContents?.[file]
+    }
+  }
 }
 
 export function handleStash(state: RepoState, parsed: ParsedCommand): CommandResult {

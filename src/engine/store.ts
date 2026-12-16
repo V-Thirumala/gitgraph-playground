@@ -118,6 +118,8 @@ export function resolveRef(state: RepoState, ref: string): string | null {
     commitId = state.branches[base]
   } else if (state.trackingBranches[base]) {
     commitId = state.trackingBranches[base]
+  } else if (state.tags?.[base]) {
+    commitId = state.tags[base]!
   } else if (state.commits[base]) {
     commitId = base
   }

@@ -20,18 +20,31 @@ export function handleReset(state: RepoState, parsed: ParsedCommand): CommandRes
 
   if (mode === 'mixed') {
     const beforeTree = next.commits[headBefore]?.tree ?? {}
+    const beforeContents = next.commits[headBefore]?.contents ?? {}
     const targetTree = next.commits[targetId]?.tree ?? {}
+    const targetContents = next.commits[targetId]?.contents ?? {}
     for (const file of Object.keys(beforeTree)) {
-      if (!(file in targetTree)) {
+      if (!(file in targetTree) && next.workingTree[file] !== 'deleted') {
         next.workingTree[file] = 'untracked'
       }
     }
     for (const [file, stagedStatus] of Object.entries(next.stagingArea)) {
-      next.workingTree[file] = stagedStatus === 'added' ? 'untracked' : 'modified'
+      if (stagedStatus === 'added') {
+        next.workingTree[file] = 'untracked'
+      } else if (stagedStatus === 'deleted') {
+        next.workingTree[file] = 'deleted'
+      } else if (next.workingTree[file] !== 'deleted') {
+        next.workingTree[file] = 'modified'
+      }
     }
     for (const file of Object.keys(targetTree)) {
       if (!(file in next.workingTree)) {
         next.workingTree[file] = 'deleted'
+      } else if (
+        next.workingTree[file] === 'clean' &&
+        (beforeTree[file] !== targetTree[file] || beforeContents[file] !== targetContents[file])
+      ) {
+        next.workingTree[file] = 'modified'
       }
     }
     next.stagingArea = {}

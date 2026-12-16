@@ -195,6 +195,8 @@ export function handleRevert(state: RepoState, parsed: ParsedCommand): CommandRe
       newTree[file] = newId
       if (origParentContents[file] !== undefined) {
         newContents[file] = origParentContents[file]!
+      } else {
+        delete newContents[file]
       }
     }
   }
