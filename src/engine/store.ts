@@ -81,9 +81,13 @@ export function syncWorkingTreeToCommit(next: RepoState, commitId: string): void
     if (!next.workingTree[file]) {
       next.workingTree[file] = 'clean'
     }
-    if (next.workingTree[file] === 'clean' && file in targetContents) {
-      next.workingContents = next.workingContents ?? {}
-      next.workingContents[file] = targetContents[file]!
+    if (next.workingTree[file] === 'clean') {
+      if (file in targetContents) {
+        next.workingContents = next.workingContents ?? {}
+        next.workingContents[file] = targetContents[file]!
+      } else {
+        delete next.workingContents?.[file]
+      }
     }
   }
 }
@@ -134,6 +138,7 @@ export function getReachableCommitIds(state: RepoState): Set<string> {
   const reachable = new Set<string>()
   const queue: string[] = [
     ...Object.values(state.branches),
+    ...Object.values(state.tags ?? {}),
     ...Object.values(state.trackingBranches),
     ...Object.values(state.remoteBranches),
     getHeadCommitId(state),

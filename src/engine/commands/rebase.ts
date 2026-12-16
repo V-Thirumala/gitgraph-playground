@@ -319,6 +319,12 @@ export function applyInteractiveRebase(
         ...next.commits[lastCreatedId]!.tree,
         ...orig.tree,
       }
+      if (orig.contents) {
+        next.commits[lastCreatedId]!.contents = {
+          ...(next.commits[lastCreatedId]!.contents ?? {}),
+          ...orig.contents,
+        }
+      }
       continue
     }
 
@@ -330,6 +336,7 @@ export function applyInteractiveRebase(
       parentIds: [currentTip],
       timestamp: Date.now(),
       tree: { ...orig.tree },
+      ...(orig.contents ? { contents: { ...orig.contents } } : {}),
       copiedFromId: item.id,
     }
     next.commitOrder.push(newId)

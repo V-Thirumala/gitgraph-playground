@@ -173,7 +173,9 @@ export function handleMerge(state: RepoState, parsed: ParsedCommand): CommandRes
     const targetTree = next.commits[targetId]?.tree ?? {}
     const baseId = findCommonAncestor(next, headId, targetId)
     const baseTree = baseId ? (next.commits[baseId]?.tree ?? {}) : {}
+    const headContents = next.commits[headId]?.contents ?? {}
     const targetContents = next.commits[targetId]?.contents ?? {}
+    const baseContents = baseId ? (next.commits[baseId]?.contents ?? {}) : {}
     next.stagedContents = next.stagedContents ?? {}
     next.workingContents = next.workingContents ?? {}
 
@@ -194,6 +196,17 @@ export function handleMerge(state: RepoState, parsed: ParsedCommand): CommandRes
       if (targetContents[file] !== undefined) {
         next.stagedContents[file] = targetContents[file]!
         next.workingContents[file] = targetContents[file]!
+      }
+    }
+    for (const file of Object.keys(baseTree)) {
+      const deletedInTarget = !(file in targetTree)
+      const untouchedInHead = headTree[file] === baseTree[file] && headContents[file] === baseContents[file]
+      if (deletedInTarget && untouchedInHead && file in headTree) {
+        next.stagingArea[file] = 'deleted'
+        delete next.workingTree[file]
+        delete next.workingContents[file]
+        delete next.stagedContents[file]
+        stagedCount++
       }
     }
 

@@ -82,6 +82,7 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
   const branchName = next.head.type === 'branch' ? next.head.ref : 'detached'
   const stashedWorking: Record<string, 'untracked' | 'modified' | 'deleted'> = {}
   const stashedWorkingContents: Record<string, string> = {}
+  const headTree = headId ? (next.commits[headId]?.tree ?? {}) : {}
   const headContents = headId ? (next.commits[headId]?.contents ?? {}) : {}
   for (const [file, status] of dirtyEntries) {
     if (status !== 'clean') {
@@ -94,6 +95,8 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
         if (file in headContents) {
           next.workingContents = next.workingContents ?? {}
           next.workingContents[file] = headContents[file]!
+        } else {
+          delete next.workingContents?.[file]
         }
       } else {
         delete next.workingTree[file]
@@ -104,6 +107,20 @@ export function handleStash(state: RepoState, parsed: ParsedCommand): CommandRes
 
   const stashedStaging = { ...next.stagingArea }
   const stashedStagedContents = { ...(next.stagedContents ?? {}) }
+  for (const file of Object.keys(stashedStaging)) {
+    if (file in headTree) {
+      next.workingTree[file] = 'clean'
+      if (file in headContents) {
+        next.workingContents = next.workingContents ?? {}
+        next.workingContents[file] = headContents[file]!
+      } else {
+        delete next.workingContents?.[file]
+      }
+    } else {
+      delete next.workingTree[file]
+      delete next.workingContents?.[file]
+    }
+  }
   next.stagingArea = {}
   next.stagedContents = {}
 

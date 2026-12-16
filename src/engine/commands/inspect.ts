@@ -187,7 +187,7 @@ export function handleDiff(state: RepoState, parsed: ParsedCommand): CommandResu
       ok: true,
       state,
       explanation: `Compared ${idA} and ${idB}.`,
-      output: formatDiffEntries(diff),
+      output: formatDiffEntries(diff, state.commits[idA]!.contents, state.commits[idB]!.contents),
     }
   }
 
