@@ -18,12 +18,40 @@ export function handleCherryPick(state: RepoState, parsed: ParsedCommand): Comma
   const newId = `c${next.nextCommitNum}`
   next.nextCommitNum += 1
 
+  const origParent = orig.parentIds[0] ? next.commits[orig.parentIds[0]] : undefined
+  const origParentTree = origParent?.tree ?? {}
+  const origParentContents = origParent?.contents ?? {}
+  const newTree = { ...(next.commits[headId]?.tree ?? {}) }
+  const newContents = { ...(next.commits[headId]?.contents ?? {}) }
+
+  for (const file of Object.keys(orig.tree)) {
+    const addedOrModified =
+      !(file in origParentTree) ||
+      orig.tree[file] !== origParentTree[file] ||
+      orig.contents?.[file] !== origParentContents[file]
+    if (addedOrModified) {
+      newTree[file] = newId
+      if (orig.contents?.[file] !== undefined) {
+        newContents[file] = orig.contents[file]!
+      } else {
+        delete newContents[file]
+      }
+    }
+  }
+  for (const file of Object.keys(origParentTree)) {
+    if (!(file in orig.tree)) {
+      delete newTree[file]
+      delete newContents[file]
+    }
+  }
+
   next.commits[newId] = {
     id: newId,
     message: orig.message,
     parentIds: headId ? [headId] : [],
     timestamp: Date.now(),
-    tree: { ...(next.commits[headId]?.tree ?? {}), ...orig.tree },
+    tree: newTree,
+    ...(Object.keys(newContents).length > 0 ? { contents: newContents } : {}),
     copiedFromId: targetId,
   }
   next.commitOrder.push(newId)
@@ -67,21 +95,33 @@ export function handleRevert(state: RepoState, parsed: ParsedCommand): CommandRe
   const newId = `c${next.nextCommitNum}`
   next.nextCommitNum += 1
 
-  const origParentTree = orig.parentIds[0] ? (next.commits[orig.parentIds[0]]?.tree ?? {}) : {}
+  const origParent = orig.parentIds[0] ? next.commits[orig.parentIds[0]] : undefined
+  const origParentTree = origParent?.tree ?? {}
+  const origParentContents = origParent?.contents ?? {}
   const newTree = { ...(next.commits[headId]?.tree ?? {}) }
+  const newContents = { ...(next.commits[headId]?.contents ?? {}) }
+
   for (const file of Object.keys(orig.tree)) {
     if (!(file in origParentTree)) {
       delete newTree[file]
-      if (next.workingTree[file] === 'clean') {
-        delete next.workingTree[file]
+      delete newContents[file]
+    } else if (
+      orig.tree[file] !== origParentTree[file] ||
+      orig.contents?.[file] !== origParentContents[file]
+    ) {
+      newTree[file] = newId
+      if (origParentContents[file] !== undefined) {
+        newContents[file] = origParentContents[file]!
+      } else {
+        delete newContents[file]
       }
     }
   }
-  for (const [file, val] of Object.entries(origParentTree)) {
+  for (const file of Object.keys(origParentTree)) {
     if (!(file in orig.tree)) {
-      newTree[file] = val
-      if (!next.workingTree[file]) {
-        next.workingTree[file] = 'clean'
+      newTree[file] = newId
+      if (origParentContents[file] !== undefined) {
+        newContents[file] = origParentContents[file]!
       }
     }
   }
@@ -92,6 +132,7 @@ export function handleRevert(state: RepoState, parsed: ParsedCommand): CommandRe
     parentIds: headId ? [headId] : [],
     timestamp: Date.now(),
     tree: newTree,
+    ...(Object.keys(newContents).length > 0 ? { contents: newContents } : {}),
   }
   next.commitOrder.push(newId)
 
@@ -100,6 +141,7 @@ export function handleRevert(state: RepoState, parsed: ParsedCommand): CommandRe
   } else {
     next.head = { type: 'detached', commitId: newId }
   }
+  syncWorkingTreeToCommit(next, newId)
 
   next.reflog.push({
     id: `r${next.reflog.length + 1}`,

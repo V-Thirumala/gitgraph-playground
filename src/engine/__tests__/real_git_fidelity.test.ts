@@ -178,4 +178,50 @@ describe('Real Git Fidelity (False-Positive Prevention)', () => {
     expect(res.state.stagingArea['README.md']).toBe('deleted')
     expect(res.state.workingTree['README.md']).toBeUndefined()
   })
+
+  it('restores modified file contents when reverting a commit with git revert', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'edit README.md "v1"').state
+    state = executeCommand(state, 'git add README.md').state
+    state = executeCommand(state, 'git commit -m "set v1"').state
+
+    state = executeCommand(state, 'edit README.md "v2-bad"').state
+    state = executeCommand(state, 'git add README.md').state
+    state = executeCommand(state, 'git commit -m "bad edit"').state
+
+    const res = executeCommand(state, 'git revert c3')
+    expect(res.ok).toBe(true)
+    const headId = res.state.branches['main']!
+    expect(res.state.commits[headId]?.contents?.['README.md']).toBe('v1')
+    expect(res.state.workingContents?.['README.md']).toBe('v1')
+  })
+
+  it('applies only the diff of the target commit on git cherry-pick', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'edit README.md "base"').state
+    state = executeCommand(state, 'touch keep.ts').state
+    state = executeCommand(state, 'edit keep.ts "keep-base"').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "base"').state
+
+    state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat.ts').state
+    state = executeCommand(state, 'edit feat.ts "from-feat"').state
+    state = executeCommand(state, 'git rm keep.ts').state
+    state = executeCommand(state, 'git add .').state
+    state = executeCommand(state, 'git commit -m "feat change"').state
+
+    state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'edit README.md "main-updated"').state
+    state = executeCommand(state, 'git add README.md').state
+    state = executeCommand(state, 'git commit -m "main update"').state
+
+    const res = executeCommand(state, 'git cherry-pick c3')
+    expect(res.ok).toBe(true)
+    const headId = res.state.branches['main']!
+    expect(res.state.commits[headId]?.contents?.['README.md']).toBe('main-updated')
+    expect(res.state.commits[headId]?.contents?.['feat.ts']).toBe('from-feat')
+    expect(res.state.commits[headId]?.tree['keep.ts']).toBeUndefined()
+    expect(res.state.workingTree['keep.ts']).toBeUndefined()
+  })
 })
