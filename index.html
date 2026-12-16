@@ -4,6 +4,45 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GitGraph Playground — Interactive Git & Branching</title>
+    <meta
+      name="description"
+      content="An open-source, 100% browser-based interactive Git and branching playground. Visualize commits, branches, merges, rebases, cherry-picks, stashes, and multi-user workflows in real time."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://v-thirumala.github.io/gitgraph-playground/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://v-thirumala.github.io/gitgraph-playground/" />
+    <meta property="og:title" content="GitGraph Playground — Interactive Git & Branching" />
+    <meta
+      property="og:description"
+      content="Visually learn Git in your browser: live SVG commit graph, working tree & staging area, merge/rebase conflict resolution, interactive rebase, bisect, reflog, and multi-user collaboration."
+    />
+    <meta property="og:image" content="https://v-thirumala.github.io/gitgraph-playground/screenshot.png" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="GitGraph Playground — Interactive Git & Branching" />
+    <meta
+      name="twitter:description"
+      content="Visually learn Git in your browser with a live SVG commit graph, guided challenges, and multi-user simulation."
+    />
+    <meta name="twitter:image" content="https://v-thirumala.github.io/gitgraph-playground/screenshot.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "GitGraph Playground",
+        "url": "https://v-thirumala.github.io/gitgraph-playground/",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "description": "Interactive browser-based Git and branching playground with live SVG commit graph visualization, guided challenges, and multi-user collaboration.",
+        "codeRepository": "https://github.com/V-Thirumala/gitgraph-playground",
+        "license": "https://opensource.org/licenses/MIT"
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -12,7 +51,16 @@
     />
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-[#020617] dark:text-slate-50 antialiased">
-    <div id="app"></div>
+    <div id="app">
+      <noscript>
+        <h1>GitGraph Playground — Interactive Git &amp; Branching</h1>
+        <p>
+          An open-source, 100% browser-based interactive Git playground. Visualize commits, branches, merges,
+          rebases, cherry-picks, stashes, reflog, bisect, and multi-user workflows in real time. Enable JavaScript to
+          launch the interactive playground.
+        </p>
+      </noscript>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
