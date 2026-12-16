@@ -244,8 +244,78 @@ export function resolveMergeConflict(
   next.nextCommitNum += 1
 
   const headTree = next.commits[headId]?.tree ?? {}
-  const targetTree = next.commits[conflict.targetId]?.tree ?? {}
   const headContents = next.commits[headId]?.contents ?? {}
+
+  if (conflict.kind === 'cherry-pick' || conflict.kind === 'revert') {
+    const theirsTree = conflict.theirsTree ?? {}
+    const theirsContents = conflict.theirsContents ?? {}
+    const mergedTree: Record<string, string> = { ...theirsTree }
+    const mergedContents: Record<string, string> = { ...theirsContents }
+
+    for (const f of conflict.files) {
+      if (strategy === 'ours') {
+        if (f in headTree) {
+          mergedTree[f] = headTree[f]!
+        } else {
+          delete mergedTree[f]
+        }
+        if (headContents[f] !== undefined) {
+          mergedContents[f] = headContents[f]!
+        } else {
+          delete mergedContents[f]
+        }
+      } else if (strategy === 'both') {
+        mergedTree[f] = mergeId
+        const combined = `${headContents[f] ?? ''}\n${theirsContents[f] ?? ''}`.trim()
+        if (combined) {
+          mergedContents[f] = combined
+        } else {
+          delete mergedContents[f]
+        }
+      }
+    }
+
+    const orig = next.commits[conflict.targetId]
+    const message =
+      conflict.kind === 'cherry-pick'
+        ? (orig?.message ?? `Cherry-pick ${conflict.targetRef} (${strategy})`)
+        : `Revert "${orig?.message ?? conflict.targetRef}"`
+
+    next.commits[mergeId] = {
+      id: mergeId,
+      message,
+      parentIds: headId ? [headId] : [],
+      timestamp: Date.now(),
+      tree: mergedTree,
+      ...(Object.keys(mergedContents).length > 0 ? { contents: mergedContents } : {}),
+      ...(conflict.kind === 'cherry-pick' ? { copiedFromId: conflict.targetId } : {}),
+    }
+    next.commitOrder.push(mergeId)
+    delete next.pendingConflict
+
+    if (next.head.type === 'branch') {
+      next.branches[next.head.ref] = mergeId
+    } else {
+      next.head = { type: 'detached', commitId: mergeId }
+    }
+    syncWorkingTreeToCommit(next, mergeId)
+
+    next.reflog.push({
+      id: `r${next.reflog.length + 1}`,
+      headBefore: headId,
+      headAfter: mergeId,
+      command: `git ${conflict.kind} ${conflict.targetRef} (resolved: ${strategy})`,
+      description: `Resolved ${conflict.kind} conflict and created commit ${mergeId}`,
+    })
+
+    return {
+      ok: true,
+      state: next,
+      explanation: `Resolved ${conflict.kind} conflict (${strategy}) and created commit ${mergeId}.`,
+    }
+  }
+
+  const targetTree = next.commits[conflict.targetId]?.tree ?? {}
   const targetContents = next.commits[conflict.targetId]?.contents ?? {}
   const mergedContents: Record<string, string> =
     strategy === 'ours'

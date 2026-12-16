@@ -29,14 +29,27 @@ export function handleReset(state: RepoState, parsed: ParsedCommand): CommandRes
     for (const [file, stagedStatus] of Object.entries(next.stagingArea)) {
       next.workingTree[file] = stagedStatus === 'added' ? 'untracked' : 'modified'
     }
+    for (const file of Object.keys(targetTree)) {
+      if (!(file in next.workingTree)) {
+        next.workingTree[file] = 'deleted'
+      }
+    }
     next.stagingArea = {}
+    next.stagedContents = {}
   } else if (mode === 'hard') {
     next.stagingArea = {}
+    next.stagedContents = {}
     const restoredTree: Record<string, 'clean'> = {}
+    const restoredContents: Record<string, string> = {}
+    const targetContents = next.commits[targetId]?.contents ?? {}
     for (const file of Object.keys(next.commits[targetId]?.tree ?? {})) {
       restoredTree[file] = 'clean'
+      if (file in targetContents) {
+        restoredContents[file] = targetContents[file]!
+      }
     }
     next.workingTree = restoredTree
+    next.workingContents = restoredContents
   }
 
   next.reflog.push({

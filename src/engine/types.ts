@@ -53,6 +53,9 @@ export interface RepoState {
     targetId: string
     files: string[]
     previews?: Record<string, string>
+    kind?: 'merge' | 'cherry-pick' | 'revert'
+    theirsTree?: Record<string, string>
+    theirsContents?: Record<string, string>
   }
   pendingRebaseConflict?: {
     targetRef: string
