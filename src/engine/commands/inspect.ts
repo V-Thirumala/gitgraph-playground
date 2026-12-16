@@ -113,6 +113,11 @@ export function handleLog(state: RepoState, parsed: ParsedCommand): CommandResul
         }
       }
     }
+    for (const [tag, target] of Object.entries(state.tags ?? {})) {
+      if (target === id) {
+        refs.push(`tag: ${tag}`)
+      }
+    }
     const refStr = refs.length ? ` (${refs.join(', ')})` : ''
     if (oneline) {
       return `${c.id}${refStr} ${c.message}`

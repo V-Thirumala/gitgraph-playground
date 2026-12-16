@@ -55,9 +55,12 @@ export function handleEdit(state: RepoState, parsed: ParsedCommand): CommandResu
   }
 }
 
-function stageStatusFor(status: RepoState['workingTree'][string]): string {
-  if (status === 'untracked') return 'added'
+function stageStatusFor(
+  status: RepoState['workingTree'][string],
+  inHeadTree: boolean,
+): string {
   if (status === 'deleted') return 'deleted'
+  if (status === 'untracked' || !inHeadTree) return 'added'
   return 'modified'
 }
 
@@ -314,11 +317,13 @@ export function handleAdd(state: RepoState, parsed: ParsedCommand): CommandResul
     return { ok: false, state, explanation: 'Specify a file or "." to stage.', error: 'usage: git add <file|.>' }
   }
   const next = cloneState(state)
+  const headId = getHeadCommitId(next)
+  const headTree = headId ? (next.commits[headId]?.tree ?? {}) : {}
   if (stageAll) {
     let count = 0
     for (const [file, status] of Object.entries(next.workingTree)) {
       if (status !== 'clean' && !isFileIgnored(file, next.ignorePatterns, status)) {
-        next.stagingArea[file] = stageStatusFor(status)
+        next.stagingArea[file] = stageStatusFor(status, file in headTree)
         next.stagedContents = next.stagedContents ?? {}
         if (status === 'deleted') {
           delete next.workingTree[file]
@@ -360,7 +365,7 @@ export function handleAdd(state: RepoState, parsed: ParsedCommand): CommandResul
       explanation: `"${target}" has no changes to stage.`,
     }
   }
-  next.stagingArea[target] = stageStatusFor(status)
+  next.stagingArea[target] = stageStatusFor(status, target in headTree)
   next.stagedContents = next.stagedContents ?? {}
   if (status === 'deleted') {
     delete next.workingTree[target]

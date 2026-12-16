@@ -262,4 +262,76 @@ describe('Git Commands Regression Suite', () => {
     const newTip = getHeadCommitId(resolvedRebase.state)
     expect(resolvedRebase.state.commits[newTip]?.contents?.['README.md']).toBeUndefined()
   })
+
+  it('preserves empty quoted strings in parseCommand for edit, touch, and commit', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'edit README.md ""').state
+    expect(state.workingContents?.['README.md']).toBe('')
+
+    state = executeCommand(state, 'touch empty.ts ""').state
+    expect(state.workingContents?.['empty.ts']).toBe('')
+  })
+
+  it('keeps staged status as added when re-staging an edited new file and unstages to untracked', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch brand_new.ts "v1"').state
+    state = executeCommand(state, 'git add brand_new.ts').state
+    expect(state.stagingArea['brand_new.ts']).toBe('added')
+
+    state = executeCommand(state, 'edit brand_new.ts "v2"').state
+    state = executeCommand(state, 'git add brand_new.ts').state
+    expect(state.stagingArea['brand_new.ts']).toBe('added')
+
+    const unstaged = executeCommand(state, 'git reset HEAD')
+    expect(unstaged.ok).toBe(true)
+    expect(unstaged.state.workingTree['brand_new.ts']).toBe('untracked')
+  })
+
+  it('git merge --squash detects conflicts and stages resolution without creating a merge commit', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'touch app.ts "base"').state
+    state = executeCommand(state, 'git add app.ts').state
+    state = executeCommand(state, 'git commit -m "base"').state
+
+    state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'edit app.ts "feat-v2"').state
+    state = executeCommand(state, 'git add app.ts').state
+    state = executeCommand(state, 'git commit -m "feat"').state
+
+    state = executeCommand(state, 'git switch main').state
+    state = executeCommand(state, 'edit app.ts "main-v2"').state
+    state = executeCommand(state, 'git add app.ts').state
+    state = executeCommand(state, 'git commit -m "main"').state
+    const mainBefore = getHeadCommitId(state)
+
+    const squashRes = executeCommand(state, 'git merge --squash feat')
+    expect(squashRes.ok).toBe(true)
+    expect(squashRes.state.pendingConflict).toBeDefined()
+    expect(squashRes.state.pendingConflict?.files).toContain('app.ts')
+
+    const resolved = resolveMergeConflict(squashRes.state, 'theirs')
+    expect(resolved.ok).toBe(true)
+    expect(resolved.state.pendingConflict).toBeUndefined()
+    expect(getHeadCommitId(resolved.state)).toBe(mainBefore)
+    expect(resolved.state.stagingArea['app.ts']).toBe('modified')
+    expect(resolved.state.stagedContents?.['app.ts']).toBe('feat-v2')
+  })
+
+  it('git log displays tag refs and git pull supports explicit branch argument', () => {
+    let state = createInitialState()
+    state = executeCommand(state, 'git tag v1.0').state
+    const logRes = executeCommand(state, 'git log --oneline')
+    expect(logRes.output).toContain('tag: v1.0')
+
+    state = executeCommand(state, 'git switch -c feat').state
+    state = executeCommand(state, 'touch feat.ts "f"').state
+    state = executeCommand(state, 'git add feat.ts').state
+    state = executeCommand(state, 'git commit -m "feat"').state
+    state = executeCommand(state, 'git push origin feat').state
+
+    state = executeCommand(state, 'git switch main').state
+    const pullRes = executeCommand(state, 'git pull origin feat')
+    expect(pullRes.ok).toBe(true)
+    expect(pullRes.state.commits[getHeadCommitId(pullRes.state)]?.tree['feat.ts']).toBeDefined()
+  })
 })

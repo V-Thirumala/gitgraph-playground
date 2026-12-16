@@ -29,7 +29,7 @@ export function handleReset(state: RepoState, parsed: ParsedCommand): CommandRes
       }
     }
     for (const [file, stagedStatus] of Object.entries(next.stagingArea)) {
-      if (stagedStatus === 'added') {
+      if (stagedStatus === 'added' || (stagedStatus !== 'deleted' && !(file in targetTree))) {
         next.workingTree[file] = 'untracked'
       } else if (stagedStatus === 'deleted') {
         next.workingTree[file] = 'deleted'

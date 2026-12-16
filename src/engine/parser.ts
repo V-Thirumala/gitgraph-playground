@@ -4,6 +4,7 @@ function tokenize(input: string): string[] {
   const tokens: string[] = []
   let current = ''
   let quote: '"' | "'" | null = null
+  let inToken = false
 
   for (let i = 0; i < input.length; i++) {
     const ch = input[i]!
@@ -19,17 +20,20 @@ function tokenize(input: string): string[] {
       }
     } else if (ch === '"' || ch === "'") {
       quote = ch
+      inToken = true
     } else if (/\s/.test(ch)) {
-      if (current.length > 0) {
+      if (inToken) {
         tokens.push(current)
         current = ''
+        inToken = false
       }
     } else {
       current += ch
+      inToken = true
     }
   }
 
-  if (current.length > 0) {
+  if (inToken) {
     tokens.push(current)
   }
   return tokens

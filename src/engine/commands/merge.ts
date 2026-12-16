@@ -84,19 +84,17 @@ function buildThreeWayMerge(
   return { mergedTree, mergedContents }
 }
 
-export function applyMergeOrConflict(
-  next: RepoState,
+function findConflictingFiles(
+  state: RepoState,
   headId: string,
   targetId: string,
-  targetRef: string,
-  commandLabel: string,
-): CommandResult {
-  const headTree = next.commits[headId]?.tree ?? {}
-  const targetTree = next.commits[targetId]?.tree ?? {}
-  const baseId = findCommonAncestor(next, headId, targetId)
-  const baseTree = baseId ? (next.commits[baseId]?.tree ?? {}) : {}
+): string[] {
+  const headTree = state.commits[headId]?.tree ?? {}
+  const targetTree = state.commits[targetId]?.tree ?? {}
+  const baseId = findCommonAncestor(state, headId, targetId)
+  const baseTree = baseId ? (state.commits[baseId]?.tree ?? {}) : {}
 
-  const conflictingFiles = Object.keys(targetTree).filter((f) => {
+  return Object.keys(targetTree).filter((f) => {
     if (!(f in headTree)) return false
     if (!(f in baseTree)) return true
     return (
@@ -105,21 +103,80 @@ export function applyMergeOrConflict(
       headTree[f] !== targetTree[f]
     )
   })
+}
+
+function buildConflictPreviews(
+  state: RepoState,
+  headId: string,
+  targetId: string,
+  targetRef: string,
+  conflictingFiles: string[],
+): Record<string, string> {
+  const headContents = state.commits[headId]?.contents ?? {}
+  const targetContents = state.commits[targetId]?.contents ?? {}
+  const previews: Record<string, string> = {}
+  for (const f of conflictingFiles) {
+    const ours = headContents[f] ?? `// ${f} (HEAD)`
+    const theirs = targetContents[f] ?? `// ${f} (${targetRef})`
+    previews[f] = `<<<<<<< HEAD\n${ours}\n=======\n${theirs}\n>>>>>>> ${targetRef}`
+  }
+  return previews
+}
+
+function stageSquashChanges(
+  next: RepoState,
+  headId: string,
+  mergedTree: Record<string, string>,
+  mergedContents: Record<string, string>,
+): number {
+  const headTree = next.commits[headId]?.tree ?? {}
+  const headContents = next.commits[headId]?.contents ?? {}
+  next.stagedContents = next.stagedContents ?? {}
+  next.workingContents = next.workingContents ?? {}
+
+  let stagedCount = 0
+  for (const [file, val] of Object.entries(mergedTree)) {
+    const inHead = file in headTree
+    const changed = !inHead || headTree[file] !== val || headContents[file] !== mergedContents[file]
+    if (!changed) continue
+    next.stagingArea[file] = inHead ? 'modified' : 'added'
+    next.workingTree[file] = 'clean'
+    if (mergedContents[file] !== undefined) {
+      next.stagedContents[file] = mergedContents[file]!
+      next.workingContents[file] = mergedContents[file]!
+    } else {
+      delete next.stagedContents[file]
+      delete next.workingContents[file]
+    }
+    stagedCount++
+  }
+  for (const file of Object.keys(headTree)) {
+    if (!(file in mergedTree)) {
+      next.stagingArea[file] = 'deleted'
+      delete next.workingTree[file]
+      delete next.workingContents[file]
+      delete next.stagedContents[file]
+      stagedCount++
+    }
+  }
+  return stagedCount
+}
+
+export function applyMergeOrConflict(
+  next: RepoState,
+  headId: string,
+  targetId: string,
+  targetRef: string,
+  commandLabel: string,
+): CommandResult {
+  const conflictingFiles = findConflictingFiles(next, headId, targetId)
 
   if (conflictingFiles.length > 0) {
-    const headContents = next.commits[headId]?.contents ?? {}
-    const targetContents = next.commits[targetId]?.contents ?? {}
-    const previews: Record<string, string> = {}
-    for (const f of conflictingFiles) {
-      const ours = headContents[f] ?? `// ${f} (HEAD)`
-      const theirs = targetContents[f] ?? `// ${f} (${targetRef})`
-      previews[f] = `<<<<<<< HEAD\n${ours}\n=======\n${theirs}\n>>>>>>> ${targetRef}`
-    }
     next.pendingConflict = {
       targetRef,
       targetId,
       files: conflictingFiles,
-      previews,
+      previews: buildConflictPreviews(next, headId, targetId, targetRef, conflictingFiles),
     }
     return {
       ok: true,
@@ -183,46 +240,24 @@ export function handleMerge(state: RepoState, parsed: ParsedCommand): CommandRes
   const next = cloneState(state)
 
   if (parsed.flags.squash) {
-    const headTree = next.commits[headId]?.tree ?? {}
-    const targetTree = next.commits[targetId]?.tree ?? {}
-    const baseId = findCommonAncestor(next, headId, targetId)
-    const baseTree = baseId ? (next.commits[baseId]?.tree ?? {}) : {}
-    const headContents = next.commits[headId]?.contents ?? {}
-    const targetContents = next.commits[targetId]?.contents ?? {}
-    const baseContents = baseId ? (next.commits[baseId]?.contents ?? {}) : {}
-    next.stagedContents = next.stagedContents ?? {}
-    next.workingContents = next.workingContents ?? {}
-
-    let stagedCount = 0
-    for (const [file, val] of Object.entries(targetTree)) {
-      const changedInTarget = !(file in baseTree) || targetTree[file] !== baseTree[file]
-      if (!changedInTarget) continue
-
-      if (!(file in headTree)) {
-        next.stagingArea[file] = 'added'
-        next.workingTree[file] = 'clean'
-        stagedCount++
-      } else if (headTree[file] !== val) {
-        next.stagingArea[file] = 'modified'
-        next.workingTree[file] = 'clean'
-        stagedCount++
+    const conflictingFiles = findConflictingFiles(next, headId, targetId)
+    if (conflictingFiles.length > 0) {
+      next.pendingConflict = {
+        targetRef,
+        targetId,
+        files: conflictingFiles,
+        previews: buildConflictPreviews(next, headId, targetId, targetRef, conflictingFiles),
+        kind: 'squash',
       }
-      if (targetContents[file] !== undefined) {
-        next.stagedContents[file] = targetContents[file]!
-        next.workingContents[file] = targetContents[file]!
+      return {
+        ok: true,
+        state: next,
+        explanation: `Squash merge conflict in ${conflictingFiles.join(', ')}! Resolve the conflict to stage the squashed changes.`,
       }
     }
-    for (const file of Object.keys(baseTree)) {
-      const deletedInTarget = !(file in targetTree)
-      const untouchedInHead = headTree[file] === baseTree[file] && headContents[file] === baseContents[file]
-      if (deletedInTarget && untouchedInHead && file in headTree) {
-        next.stagingArea[file] = 'deleted'
-        delete next.workingTree[file]
-        delete next.workingContents[file]
-        delete next.stagedContents[file]
-        stagedCount++
-      }
-    }
+
+    const { mergedTree, mergedContents } = buildThreeWayMerge(next, headId, targetId)
+    const stagedCount = stageSquashChanges(next, headId, mergedTree, mergedContents)
 
     return {
       ok: true,
@@ -380,6 +415,17 @@ export function resolveMergeConflict(
     }
   }
 
+  delete next.pendingConflict
+
+  if (conflict.kind === 'squash') {
+    const stagedCount = stageSquashChanges(next, headId, mergedTree, mergedContents)
+    return {
+      ok: true,
+      state: next,
+      explanation: `Resolved squash merge conflict (${strategy}) and staged ${stagedCount} change(s). Run "git commit" to finish.`,
+    }
+  }
+
   next.commits[mergeId] = {
     id: mergeId,
     message: `Merge ${conflict.targetRef} into ${next.head.type === 'branch' ? next.head.ref : 'HEAD'} (${strategy})`,
@@ -389,7 +435,6 @@ export function resolveMergeConflict(
     ...(Object.keys(mergedContents).length > 0 ? { contents: mergedContents } : {}),
   }
   next.commitOrder.push(mergeId)
-  delete next.pendingConflict
 
   if (next.head.type === 'branch') {
     next.branches[next.head.ref] = mergeId

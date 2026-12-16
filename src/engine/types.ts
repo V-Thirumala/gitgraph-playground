@@ -53,7 +53,7 @@ export interface RepoState {
     targetId: string
     files: string[]
     previews?: Record<string, string>
-    kind?: 'merge' | 'cherry-pick' | 'revert'
+    kind?: 'merge' | 'cherry-pick' | 'revert' | 'squash'
     theirsTree?: Record<string, string>
     theirsContents?: Record<string, string>
   }
